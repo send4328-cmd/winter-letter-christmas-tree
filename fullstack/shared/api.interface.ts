@@ -13,15 +13,54 @@ export interface SharePhoto {
   url: string;
 }
 
+export const LETTER_RECIPIENTS = ['self', 'friend', 'family', 'lover'] as const;
+export type LetterRecipient = (typeof LETTER_RECIPIENTS)[number];
+
+export const LETTER_RECIPIENT_LABELS: Record<LetterRecipient, string> = {
+  self: '写给自己',
+  friend: '写给朋友',
+  family: '写给家人',
+  lover: '写给爱人',
+};
+
+export const isLetterRecipient = (
+  value: string,
+): value is LetterRecipient =>
+  (LETTER_RECIPIENTS as readonly string[]).includes(value);
+
+export const LETTER_MAX_SALUTATION = 80;
+export const LETTER_MAX_BODY = 4000;
+export const LETTER_MAX_SIGNATURE = 80;
+export const SHARE_MAX_LETTER_BYTES = 64 * 1024;
+
+export interface LetterContent {
+  recipient: LetterRecipient;
+  salutation: string;
+  body: string;
+  signature: string;
+}
+
+export interface ShareLetterInput {
+  url: string;
+  bucketId?: string;
+  filePath?: string;
+}
+
+export interface ShareLetter {
+  url: string;
+}
+
 export interface CreateShareRequest {
   encryptionVersion: typeof SHARE_ENCRYPTION_VERSION;
   photos: SharePhotoInput[];
+  letter?: ShareLetterInput | null;
 }
 
 export interface UpdateShareRequest {
   editToken: string;
   encryptionVersion: typeof SHARE_ENCRYPTION_VERSION;
   photos: SharePhotoInput[];
+  letter?: ShareLetterInput | null;
 }
 
 export interface ShareActiveDetail {
@@ -30,6 +69,7 @@ export interface ShareActiveDetail {
   expiresAt: string;
   encrypted: boolean;
   photos: SharePhoto[];
+  letter?: ShareLetter;
 }
 
 export interface ShareDeletedDetail {
@@ -54,3 +94,5 @@ export interface DeleteShareResponse {
 export const SHARE_MAX_PHOTOS = 10;
 export const SHARE_MAX_FILE_BYTES = 15 * 1024 * 1024;
 export const SHARE_TTL_DAYS = 7;
+export const SHARE_EMPTY_CONTENT_MESSAGE =
+  '请先上传照片，或者写一封信，再分享这份冬日的温暖吧。';

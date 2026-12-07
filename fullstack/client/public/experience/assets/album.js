@@ -20,6 +20,8 @@
   const grid = document.querySelector('#album-grid');
   const counter = document.querySelector('#album-count');
   const note = document.querySelector('#album-note');
+  const emptyOwn = document.querySelector('#album-empty-own');
+  const ownButton = document.querySelector('#album-own');
   const viewer = document.querySelector('#photo-viewer');
   const viewerImg = document.querySelector('#photo-img');
   const viewerClose = document.querySelector('#photo-close');
@@ -74,8 +76,13 @@
     } catch (error) { /* 忽略 */ }
   }
 
+  function syncEmptyHint() {
+    if (emptyOwn) emptyOwn.hidden = !(remoteMode && photos.length === 0);
+  }
+
   function notify() {
     if (counter) counter.textContent = photos.length + ' / ' + MAX_PHOTOS + ' 张';
+    syncEmptyHint();
     for (const fn of listeners) {
       try { fn(photos.slice()); } catch (error) { console.warn(error); }
     }
@@ -177,6 +184,7 @@
     })).filter(photo => photo.url);
     renderGrid();
     notify();
+    syncEmptyHint();
   }
 
   let viewerFrom = null;
@@ -268,6 +276,7 @@
         const open = panel.hidden;
         panel.hidden = !open;
         toggle.classList.toggle('is-active', open);
+        if (open) syncEmptyHint();
       });
       document.addEventListener('pointerdown', event => {
         if (panel.hidden) return;
@@ -276,6 +285,10 @@
         toggle.classList.remove('is-active');
       });
     }
+    ownButton?.addEventListener('click', event => {
+      event.stopPropagation();
+      document.querySelector('#write-own')?.click();
+    });
     if (input) {
       input.addEventListener('change', () => {
         addFiles(input.files);

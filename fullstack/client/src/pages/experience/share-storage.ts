@@ -17,6 +17,11 @@ export function loadStoredShare(): StoredShare | null {
       syncedIds: Array.isArray(parsed.syncedIds)
         ? parsed.syncedIds.map(String)
         : [],
+      letterFingerprint:
+        typeof parsed.letterFingerprint === 'string'
+          ? parsed.letterFingerprint
+          : undefined,
+      letterRemoved: parsed.letterRemoved === true,
     };
   } catch {
     return null;

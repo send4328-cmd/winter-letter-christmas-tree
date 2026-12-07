@@ -93,13 +93,12 @@ export function dataUrlToBytes(dataUrl: string): Uint8Array {
   return bytes;
 }
 
-export async function encryptPhotoData(
-  dataUrl: string,
+export async function encryptShareBytes(
+  plain: Uint8Array,
   shareKey: string,
 ): Promise<Uint8Array> {
   const key = await importShareKey(shareKey);
   const iv = window.crypto.getRandomValues(new Uint8Array(IV_BYTES));
-  const plain = dataUrlToBytes(dataUrl);
   const cipher = new Uint8Array(
     await window.crypto.subtle.encrypt(
       {
@@ -118,10 +117,10 @@ export async function encryptPhotoData(
   return payload;
 }
 
-export async function decryptPhotoData(
+export async function decryptShareBytes(
   payload: Uint8Array,
   shareKey: string,
-): Promise<Blob> {
+): Promise<Uint8Array> {
   if (payload.length < 1 + IV_BYTES + GCM_TAG_BYTES) {
     throw new Error('密文格式不正确');
   }
@@ -140,7 +139,24 @@ export async function decryptPhotoData(
     key,
     toArrayBuffer(cipher),
   );
-  return new Blob([plain], { type: 'image/jpeg' });
+  return new Uint8Array(plain);
+}
+
+export async function encryptPhotoData(
+  dataUrl: string,
+  shareKey: string,
+): Promise<Uint8Array> {
+  return encryptShareBytes(dataUrlToBytes(dataUrl), shareKey);
+}
+
+export async function decryptPhotoData(
+  payload: Uint8Array,
+  shareKey: string,
+): Promise<Blob> {
+  const plain = await decryptShareBytes(payload, shareKey);
+  const buffer = new ArrayBuffer(plain.byteLength);
+  new Uint8Array(buffer).set(plain);
+  return new Blob([buffer], { type: 'image/jpeg' });
 }
 
 export function randomCipherName(): string {

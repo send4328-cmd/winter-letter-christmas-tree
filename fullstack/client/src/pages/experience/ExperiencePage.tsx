@@ -10,14 +10,27 @@ import {
 } from '@client/src/api/shares';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 import {
+  SHARE_EMPTY_CONTENT_MESSAGE,
   SHARE_ENCRYPTION_VERSION,
+  type LetterContent,
   type SharePhotoInput,
 } from '@shared/api.interface';
 
+import LetterComposer from './LetterComposer';
+import LetterExperience from './LetterExperience';
 import ShareDialog from './ShareDialog';
 import ShareStatusOverlay from './ShareStatusOverlay';
+import {
+  getLetterConvergenceName,
+  letterFingerprint,
+} from './letter-defaults';
+import {
+  clearLetterDraft,
+  loadLetterDraft,
+  saveLetterDraft,
+} from './letter-storage';
 import { generateShareKey, isValidShareKey } from './share-crypto';
-import { decryptSharePhotos } from './share-decrypt';
+import { decryptShareLetter, decryptSharePhotos } from './share-decrypt';
 import { buildShareUrl, parseShareKey } from './share-link';
 import {
   clearStoredShare,
@@ -28,7 +41,7 @@ import {
   saveStoredShare,
   saveUploadedPhoto,
 } from './share-storage';
-import { uploadAlbumPhoto } from './share-upload';
+import { uploadAlbumPhoto, uploadShareLetter } from './share-upload';
 import type { AlbumPhoto, ShareViewState, StoredShare } from './types';
 import experienceHtml from './experience.html?raw';
 
@@ -51,6 +64,8 @@ function buildExperienceDoc(mode: 'local' | 'share'): string {
 interface FrameMessage {
   type?: string;
   photos?: AlbumPhoto[];
+  hasLetter?: boolean;
+  name?: string;
 }
 
 async function collectShareInputs(
@@ -90,11 +105,21 @@ const ExperiencePage = () => {
 
   const [iframeReady, setIframeReady] = useState(false);
   const [albumPhotos, setAlbumPhotos] = useState<AlbumPhoto[]>([]);
+  const [letter, setLetter] = useState<LetterContent | null>(() =>
+    isShareView ? null : loadLetterDraft(),
+  );
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [letterReturnToShare, setLetterReturnToShare] = useState(false);
+  const [letterAccepted, setLetterAccepted] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
   const [shareView, setShareView] = useState<ShareViewState>({
     status: isShareView ? 'loading' : 'idle',
   });
   const [shareRecord, setShareRecord] = useState<StoredShare | null>(() =>
     isShareView ? null : loadStoredShare(),
+  );
+  const [letterRemoved, setLetterRemoved] = useState(() =>
+    isShareView ? false : (loadStoredShare()?.letterRemoved ?? false),
   );
   const [dialogOpen, setDialogOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -116,6 +141,10 @@ const ExperiencePage = () => {
   }, []);
 
   useEffect(() => {
+    if (!isShareView) setLetter(loadLetterDraft());
+  }, [isShareView]);
+
+  useEffect(() => {
     if (!code) return;
     if (!shareKey) {
       setShareView({ status: 'incomplete' });
@@ -124,6 +153,7 @@ const ExperiencePage = () => {
 
     let active = true;
     let objectUrls: string[] = [];
+    setLetterAccepted(false);
     setShareView({ status: 'loading' });
 
     const load = async () => {
@@ -151,6 +181,26 @@ const ExperiencePage = () => {
           return;
         }
 
+        let decryptedLetter: LetterContent | undefined;
+        if (detail.letter) {
+          try {
+            decryptedLetter = await decryptShareLetter(detail.letter, shareKey);
+          } catch {
+            decrypted.forEach(photo => URL.revokeObjectURL(photo.url));
+            if (active) {
+              setShareView({
+                status: 'error',
+                message: '没能取回这封信，请检查网络后重试。',
+              });
+            }
+            return;
+          }
+        }
+        if (!active) {
+          decrypted.forEach(photo => URL.revokeObjectURL(photo.url));
+          return;
+        }
+
         objectUrls = decrypted.map(photo => photo.url);
         setShareView({
           status: 'ready',
@@ -158,6 +208,7 @@ const ExperiencePage = () => {
             code: detail.code,
             expiresAt: detail.expiresAt,
             photos: decrypted,
+            letter: decryptedLetter,
           },
         });
       } catch (error) {
@@ -185,7 +236,7 @@ const ExperiencePage = () => {
       active = false;
       objectUrls.forEach(url => URL.revokeObjectURL(url));
     };
-  }, [code, shareKey]);
+  }, [code, shareKey, reloadToken]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -211,6 +262,11 @@ const ExperiencePage = () => {
         setDialogOpen(true);
         return;
       }
+      if (data.type === 'noel:open-letter' && !isShareView) {
+        setLetterReturnToShare(false);
+        setComposerOpen(true);
+        return;
+      }
       if (data.type === 'noel:write-own' && isShareView) {
         setDialogOpen(false);
         navigate('/');
@@ -224,10 +280,22 @@ const ExperiencePage = () => {
   useEffect(() => {
     if (!isShareView || !iframeReady) return;
     if (shareView.status === 'ready') {
+      const shareLetter = shareView.detail.letter;
       postToFrame({
         type: 'noel:shared-photos',
         photos: shareView.detail.photos,
+        hasLetter: Boolean(shareLetter),
       });
+      if (shareLetter && letterAccepted) {
+        postToFrame({
+          type: 'noel:letter-start',
+          name: getLetterConvergenceName(shareLetter),
+        });
+      }
+      return;
+    }
+    if (shareView.status === 'idle' || shareView.status === 'loading') {
+      postToFrame({ type: 'noel:share-pending' });
       return;
     }
     if (
@@ -241,7 +309,7 @@ const ExperiencePage = () => {
     ) {
       postToFrame({ type: 'noel:share-error' });
     }
-  }, [iframeReady, isShareView, postToFrame, shareView]);
+  }, [iframeReady, isShareView, letterAccepted, postToFrame, shareView]);
 
   const shareUrl = useMemo(() => {
     if (!shareRecord || !isValidShareKey(shareRecord.key)) return '';
@@ -249,9 +317,16 @@ const ExperiencePage = () => {
   }, [shareRecord]);
 
   const syncedIds = shareRecord?.syncedIds ?? [];
+  const currentLetterFingerprint = letter
+    ? letterFingerprint(letter)
+    : letterRemoved
+      ? ''
+      : (shareRecord?.letterFingerprint ?? '');
   const hasPendingChanges =
     albumPhotos.some(photo => !syncedIds.includes(photo.id)) ||
-    syncedIds.some(id => !albumPhotos.some(photo => photo.id === id));
+    syncedIds.some(id => !albumPhotos.some(photo => photo.id === id)) ||
+    Boolean(shareRecord) &&
+      (shareRecord?.letterFingerprint ?? '') !== currentLetterFingerprint;
 
   const overlayStatus = useMemo(() => {
     if (!isShareView) return null;
@@ -262,80 +337,115 @@ const ExperiencePage = () => {
     return shareView.status;
   }, [iframeReady, isShareView, shareView]);
 
-  const handlePublish = useCallback(async () => {
-    if (!albumPhotos.length) {
-      setMessage('先在页面右上角的「相册」里放几张照片吧。');
-      return;
-    }
-    setBusy(true);
-    setMessage('');
+  const handlePublish = useCallback(
+    async (nextLetter?: LetterContent | null) => {
+      const activeLetter = nextLetter === undefined ? letter : nextLetter;
+      if (!albumPhotos.length && !activeLetter) {
+        setMessage(SHARE_EMPTY_CONTENT_MESSAGE);
+        return;
+      }
+      setBusy(true);
+      setMessage('');
 
-    try {
-      const shareKey =
-        shareRecord && isValidShareKey(shareRecord.key)
-          ? shareRecord.key
-          : await generateShareKey();
-      const inputs = await collectShareInputs(albumPhotos, shareKey);
-      const nextSyncedIds = albumPhotos.map(photo => photo.id);
+      try {
+        const shareKey =
+          shareRecord && isValidShareKey(shareRecord.key)
+            ? shareRecord.key
+            : await generateShareKey();
+        const inputs = await collectShareInputs(albumPhotos, shareKey);
+        const nextSyncedIds = albumPhotos.map(photo => photo.id);
+        const nextFingerprint = activeLetter
+          ? letterFingerprint(activeLetter)
+          : letterRemoved
+            ? ''
+            : (shareRecord?.letterFingerprint ?? '');
+        const previousFingerprint = shareRecord?.letterFingerprint ?? '';
+        const needLetterUpload =
+          Boolean(activeLetter) &&
+          (!shareRecord || previousFingerprint !== nextFingerprint);
+        const letterInput = activeLetter
+          ? needLetterUpload
+            ? await uploadShareLetter(activeLetter, shareKey)
+            : undefined
+          : letterRemoved && shareRecord
+            ? null
+            : undefined;
 
-      if (shareRecord) {
-        try {
-          await updateShare(shareRecord.code, {
-            editToken: shareRecord.editToken,
+        if (shareRecord) {
+          try {
+            await updateShare(shareRecord.code, {
+              editToken: shareRecord.editToken,
+              encryptionVersion: SHARE_ENCRYPTION_VERSION,
+              photos: inputs,
+              ...(letterInput !== undefined ? { letter: letterInput } : {}),
+            });
+          } catch (error) {
+            const status = (error as { response?: { status?: number } })
+              .response?.status;
+            if (status === 410) {
+              clearStoredShare();
+              setShareRecord(null);
+              setLetterRemoved(false);
+              setMessage('原来的链接已经过期了，再点一次会生成新的链接。');
+              return;
+            }
+            throw error;
+          }
+          const next: StoredShare = {
+            ...shareRecord,
+            key: shareKey,
+            syncedIds: nextSyncedIds,
+            letterFingerprint: nextFingerprint || undefined,
+            letterRemoved: false,
+          };
+          saveStoredShare(next);
+          setShareRecord(next);
+          setLetterRemoved(false);
+          setShareDeleted(false);
+          setMessage(
+            letterRemoved
+              ? '信件已从分享中移除，链接没有变。'
+              : shareRecord.key
+                ? '分享内容已更新，链接没有变。'
+                : '分享内容已更新，新的完整链接已生成。',
+          );
+        } else {
+          const created = await createShare({
             encryptionVersion: SHARE_ENCRYPTION_VERSION,
             photos: inputs,
+            ...(letterInput ? { letter: letterInput } : {}),
           });
-        } catch (error) {
-          const status = (error as { response?: { status?: number } }).response
-            ?.status;
-          if (status === 410) {
-            clearStoredShare();
-            setShareRecord(null);
-            setMessage('原来的链接已经过期了，再点一次会生成新的链接。');
-            return;
-          }
-          throw error;
+          const next: StoredShare = {
+            code: created.code,
+            editToken: created.editToken,
+            expiresAt: created.expiresAt,
+            key: shareKey,
+            syncedIds: nextSyncedIds,
+            letterFingerprint: nextFingerprint || undefined,
+            letterRemoved: false,
+          };
+          saveStoredShare(next);
+          setShareRecord(next);
+          setLetterRemoved(false);
+          setShareDeleted(false);
+          setMessage(
+            activeLetter
+              ? '这封信已经封好，复制链接发给 TA 吧。'
+              : '链接已生成，复制后发给朋友吧。',
+          );
         }
-        const next: StoredShare = {
-          ...shareRecord,
-          key: shareKey,
-          syncedIds: nextSyncedIds,
-        };
-        saveStoredShare(next);
-        setShareRecord(next);
-        setShareDeleted(false);
-        setMessage(
-          shareRecord.key
-            ? '分享内容已更新，链接没有变。'
-            : '分享内容已更新，新的完整链接已生成。',
-        );
-      } else {
-        const created = await createShare({
-          encryptionVersion: SHARE_ENCRYPTION_VERSION,
-          photos: inputs,
-        });
-        const next: StoredShare = {
-          code: created.code,
-          editToken: created.editToken,
-          expiresAt: created.expiresAt,
-          key: shareKey,
-          syncedIds: nextSyncedIds,
-        };
-        saveStoredShare(next);
-        setShareRecord(next);
-        setShareDeleted(false);
-        setMessage('链接已生成，复制后发给朋友吧。');
-      }
 
-      pruneUploadCache(nextSyncedIds);
-    } catch (error) {
-      const fallback =
-        error instanceof Error ? error.message : '上传失败，请稍后重试';
-      setMessage(getApiErrorMessage(error, fallback));
-    } finally {
-      setBusy(false);
-    }
-  }, [albumPhotos, shareRecord]);
+        pruneUploadCache(nextSyncedIds);
+      } catch (error) {
+        const fallback =
+          error instanceof Error ? error.message : '上传失败，请稍后重试';
+        setMessage(getApiErrorMessage(error, fallback));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [albumPhotos, letter, letterRemoved, shareRecord],
+  );
 
   const handleDelete = useCallback(async () => {
     if (!shareRecord) return;
@@ -348,6 +458,7 @@ const ExperiencePage = () => {
       clearStoredShare();
       clearUploadCache();
       setShareRecord(null);
+      setLetterRemoved(false);
       setShareDeleted(true);
     } catch {
       setMessage('删除失败，请重试');
@@ -374,6 +485,75 @@ const ExperiencePage = () => {
     if (open) setMessage('');
   }, []);
 
+  const handleEmptyPublish = useCallback(() => {
+    setMessage(SHARE_EMPTY_CONTENT_MESSAGE);
+  }, []);
+
+  const handleOpenComposer = useCallback(() => {
+    setLetterReturnToShare(false);
+    setComposerOpen(true);
+  }, []);
+
+  const handleWriteLetterFromShare = useCallback(() => {
+    setDialogOpen(false);
+    setLetterReturnToShare(true);
+    setComposerOpen(true);
+  }, []);
+
+  const handleLetterConfirm = useCallback(
+    (nextLetter: LetterContent) => {
+      saveLetterDraft(nextLetter);
+      setLetter(nextLetter);
+      setLetterRemoved(false);
+      if (shareRecord?.letterRemoved) {
+        const next: StoredShare = { ...shareRecord, letterRemoved: false };
+        saveStoredShare(next);
+        setShareRecord(next);
+      }
+      setComposerOpen(false);
+      if (letterReturnToShare) {
+        setLetterReturnToShare(false);
+        setDialogOpen(true);
+        setMessage('信件已保存在本地，点「生成分享链接」后才会加密上传。');
+      }
+    },
+    [letterReturnToShare, shareRecord],
+  );
+
+  const handleLetterCancel = useCallback(() => {
+    setComposerOpen(false);
+    if (letterReturnToShare) {
+      setLetterReturnToShare(false);
+      setDialogOpen(true);
+    }
+  }, [letterReturnToShare]);
+
+  const handleLetterDelete = useCallback(() => {
+    clearLetterDraft();
+    setLetter(null);
+    setComposerOpen(false);
+    const hasRemoteLetter = Boolean(
+      shareRecord?.letterFingerprint || shareRecord?.letterRemoved,
+    );
+    setLetterRemoved(hasRemoteLetter);
+    if (shareRecord && hasRemoteLetter) {
+      const next: StoredShare = { ...shareRecord, letterRemoved: true };
+      saveStoredShare(next);
+      setShareRecord(next);
+    }
+    if (letterReturnToShare) {
+      setLetterReturnToShare(false);
+      setDialogOpen(true);
+      setMessage(
+        !shareRecord
+          ? '信件已删除。'
+          : albumPhotos.length > 0
+            ? '信件已删除，点「更新分享内容」后链接里不再带信。'
+            : '信件已删除；当前没有照片，暂时不能更新分享。',
+      );
+    }
+  }, [albumPhotos.length, letterReturnToShare, shareRecord]);
+
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#04100c]">
       <iframe
@@ -388,6 +568,22 @@ const ExperiencePage = () => {
         <ShareStatusOverlay
           status={overlayStatus}
           message={shareView.status === 'error' ? shareView.message : undefined}
+          onRetry={
+            shareView.status === 'error'
+              ? () => setReloadToken(value => value + 1)
+              : undefined
+          }
+        />
+      ) : null}
+
+      {isShareView &&
+      iframeReady &&
+      shareView.status === 'ready' &&
+      shareView.detail.letter &&
+      !letterAccepted ? (
+        <LetterExperience
+          letter={shareView.detail.letter}
+          onAccept={() => setLetterAccepted(true)}
         />
       ) : null}
 
@@ -396,6 +592,7 @@ const ExperiencePage = () => {
           open={dialogOpen}
           onOpenChange={handleDialogOpenChange}
           photos={albumPhotos}
+          letter={letter}
           shareRecord={shareRecord}
           shareUrl={shareUrl}
           busy={busy}
@@ -403,9 +600,20 @@ const ExperiencePage = () => {
           hasPendingChanges={hasPendingChanges}
           shareDeleted={shareDeleted}
           deleting={deleting}
-          onPublish={handlePublish}
+          onPublish={() => void handlePublish()}
+          onEmptyPublish={handleEmptyPublish}
+          onWriteLetter={handleWriteLetterFromShare}
           onCopy={handleCopy}
           onDelete={handleDelete}
+        />
+      ) : null}
+
+      {!isShareView && composerOpen ? (
+        <LetterComposer
+          initialLetter={letter}
+          onConfirm={handleLetterConfirm}
+          onCancel={handleLetterCancel}
+          onDelete={handleLetterDelete}
         />
       ) : null}
     </div>

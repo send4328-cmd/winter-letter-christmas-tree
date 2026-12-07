@@ -1,7 +1,12 @@
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 
-import { decryptPhotoData } from './share-crypto';
+import {
+  type LetterContent,
+} from '@shared/api.interface';
+
+import { isLetterContent } from './letter-defaults';
+import { decryptPhotoData, decryptShareBytes } from './share-crypto';
 import type { AlbumPhoto } from './types';
 
 interface CipherPhoto {
@@ -9,31 +14,54 @@ interface CipherPhoto {
   url: string;
 }
 
-async function downloadCiphertext(url: string): Promise<Uint8Array> {
+async function downloadCiphertext(
+  url: string,
+  kind = '照片',
+): Promise<Uint8Array> {
   try {
     const absoluteUrl = new URL(url, window.location.origin).toString();
     // download_url 是 /spark/... 根路径，不能被 CLIENT_BASE_PATH 再拼一次
     const response = await axiosForBackend.get<ArrayBuffer>(absoluteUrl, {
       responseType: 'arraybuffer',
       baseURL: '',
+      timeout: 15000,
       headers: { Accept: 'application/octet-stream' },
     });
     if (response.status === 403) {
-      throw new Error('照片读取被拒绝');
+      throw new Error(`${kind}读取被拒绝`);
     }
     const contentType = String(response.headers['content-type'] || '');
     if (contentType.includes('text/html')) {
-      throw new Error('照片密文下载失败：拿到了网页而不是文件');
+      throw new Error(`${kind}密文下载失败：拿到了网页而不是文件`);
     }
     const bytes = new Uint8Array(response.data);
     if (bytes.byteLength === 0) {
-      throw new Error('照片密文为空');
+      throw new Error(`${kind}密文为空`);
     }
     return bytes;
   } catch (error) {
-    logger.error('分享照片密文下载失败', error);
+    logger.error(`分享${kind}密文下载失败`, error);
     throw error;
   }
+}
+
+export async function decryptShareLetter(
+  letter: { url: string },
+  shareKey: string,
+): Promise<LetterContent> {
+  const ciphertext = await downloadCiphertext(letter.url, '信件');
+  const plain = await decryptShareBytes(ciphertext, shareKey);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(plain));
+  } catch (error) {
+    logger.error('分享信件解密后解析失败', error);
+    throw new Error('信件内容解析失败');
+  }
+  if (!isLetterContent(parsed)) {
+    throw new Error('信件内容格式不正确');
+  }
+  return parsed;
 }
 
 function readImageSize(

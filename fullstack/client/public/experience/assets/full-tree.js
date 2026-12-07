@@ -2809,6 +2809,7 @@ let blessing = null;
 let finaleFired = false;
 let greetingFired = false;
 let gateOpen = options.has('auto') || options.has('final') || previewFinale;
+let letterHold = false;
 if (gateOpen && nameCard) nameCard.hidden = true;
 
 function triggerGreeting() {
@@ -2834,7 +2835,7 @@ function buildName(text) {
 }
 
 function openGate(rawName) {
-  if (gateOpen) return;
+  if (gateOpen || letterHold) return;
   gateOpen = true;
   const text = String(rawName || '').replace(/\s+/g, ' ').trim().slice(0, 12);
   if (nameCard) {
@@ -2860,6 +2861,33 @@ function openGate(rawName) {
   window.__noelGreeting?.prime?.();
 }
 window.__noelStart = openGate;
+window.__noelLetter = {
+  hold() {
+    if (gateOpen) return;
+    letterHold = true;
+    window.clearTimeout(gateTimer);
+    if (nameCard) {
+      nameCard.hidden = false;
+      nameCard.classList.add('is-gone');
+    }
+  },
+  release() {
+    if (gateOpen) return;
+    letterHold = false;
+    if (nameCard) {
+      nameCard.hidden = false;
+      nameCard.classList.remove('is-gone');
+      nameCard.classList.add('is-ready');
+    }
+    window.clearTimeout(gateTimer);
+    gateTimer = window.setTimeout(() => { if (!gateOpen && !letterHold) openGate(''); }, 30000);
+  },
+  start(name) {
+    letterHold = false;
+    window.clearTimeout(gateTimer);
+    openGate(name);
+  },
+};
 window.__noelShow = {
   state: () => ({
     gate: gateOpen, finale: finaleFired, greeting: greetingFired,
@@ -2884,7 +2912,7 @@ nameCard?.addEventListener('submit', event => {
   openGate(nameInput ? nameInput.value : '');
 });
 document.getElementById('name-skip')?.addEventListener('click', () => openGate(''));
-const gateTimer = window.setTimeout(() => { if (!gateOpen) openGate(''); }, 30000);
+let gateTimer = window.setTimeout(() => { if (!gateOpen && !letterHold) openGate(''); }, 30000);
 session.onStop(() => window.clearTimeout(gateTimer));
 
 fireworksToggle?.addEventListener('click', () => {

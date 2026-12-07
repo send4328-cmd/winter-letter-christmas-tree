@@ -22,12 +22,14 @@ import {
   shareTombstone,
 } from '@server/database/schema';
 import {
+  SHARE_EMPTY_CONTENT_MESSAGE,
   SHARE_MAX_PHOTOS,
   SHARE_TTL_DAYS,
   type CreateShareResponse,
   type DeleteShareResponse,
   type ShareActiveDetail,
   type ShareDetail,
+  type ShareLetterInput,
   type SharePhotoInput,
 } from '@shared/api.interface';
 import type {
@@ -58,6 +60,10 @@ export class SharesService {
 
   async createShare(dto: CreateShareRequestDto): Promise<CreateShareResponse> {
     const photos = this.normalizePhotos(dto.photos);
+    const letter = dto.letter ? this.normalizeLetter(dto.letter) : null;
+    if (!photos.length && !letter) {
+      throw new BadRequestException(SHARE_EMPTY_CONTENT_MESSAGE);
+    }
     await this.purgeExpired(PURGE_BATCH);
 
     for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -73,24 +79,32 @@ export class SharesService {
         const created = await this.db.transaction(async tx => {
           const [row] = await tx
             .insert(share)
-            .values({ code, editToken, expiresAt })
+            .values({
+              code,
+              editToken,
+              expiresAt,
+              letterUrl: letter?.url ?? null,
+              letterBucketId: letter?.bucketId ?? null,
+              letterFilePath: letter?.filePath ?? null,
+            })
             .returning({ id: share.id, code: share.code, expiresAt: share.expiresAt });
           if (!row) throw new Error('分享创建失败');
-
-          const inserted = await tx
-            .insert(sharePhoto)
-            .values(
-              photos.map((photo, index) => ({
-                shareId: row.id,
-                photoUrl: photo.url,
-                bucketId: photo.bucketId ?? null,
-                filePath: photo.filePath ?? null,
-                width: 0,
-                height: 0,
-                sortOrder: index,
-              })),
-            )
-            .returning({ id: sharePhoto.id });
+          const inserted = photos.length
+            ? await tx
+                .insert(sharePhoto)
+                .values(
+                  photos.map((photo, index) => ({
+                    shareId: row.id,
+                    photoUrl: photo.url,
+                    bucketId: photo.bucketId ?? null,
+                    filePath: photo.filePath ?? null,
+                    width: 0,
+                    height: 0,
+                    sortOrder: index,
+                  })),
+                )
+                .returning({ id: sharePhoto.id })
+            : [];
 
           return {
             code: row.code,
@@ -100,6 +114,7 @@ export class SharesService {
               id: item.id,
               url: photos[index].url,
             })),
+            letter: letter ? { url: letter.url } : undefined,
           };
         });
 
@@ -134,6 +149,7 @@ export class SharesService {
         id: share.id,
         code: share.code,
         expiresAt: share.expiresAt,
+        letterUrl: share.letterUrl,
       })
       .from(share)
       .where(eq(share.code, normalized))
@@ -153,18 +169,20 @@ export class SharesService {
     }
 
     const photos = await this.listPhotos([row.id]);
-    const encrypted =
+    const encryptedPhotos =
       photos.length > 0 &&
       photos.every(photo => photo.width === 0 && photo.height === 0);
+    const encrypted = Boolean(row.letterUrl) || encryptedPhotos;
 
     return {
       state: 'active',
       code: row.code,
       expiresAt: row.expiresAt.toISOString(),
       encrypted,
-      photos: encrypted
+      photos: encryptedPhotos
         ? photos.map(photo => ({ id: photo.id, url: photo.url }))
         : [],
+      letter: row.letterUrl ? { url: row.letterUrl } : undefined,
     };
   }
 
@@ -174,6 +192,8 @@ export class SharesService {
   ): Promise<ShareActiveDetail> {
     const normalized = this.normalizeCode(code);
     const photos = this.normalizePhotos(dto.photos);
+    const letterProvided = dto.letter !== undefined;
+    const letter = dto.letter ? this.normalizeLetter(dto.letter) : null;
 
     const [row] = await this.db
       .select({
@@ -181,6 +201,8 @@ export class SharesService {
         code: share.code,
         editToken: share.editToken,
         expiresAt: share.expiresAt,
+        letterUrl: share.letterUrl,
+        letterFilePath: share.letterFilePath,
       })
       .from(share)
       .where(eq(share.code, normalized))
@@ -198,6 +220,13 @@ export class SharesService {
 
     if (!this.safeEqual(row.editToken, dto.editToken)) {
       throw new ForbiddenException('无权修改这条分享');
+    }
+
+    const hasResultingLetter = letterProvided
+      ? Boolean(letter)
+      : Boolean(row.letterUrl);
+    if (!photos.length && !hasResultingLetter) {
+      throw new BadRequestException(SHARE_EMPTY_CONTENT_MESSAGE);
     }
 
     const removedPaths = await this.db.transaction(async tx => {
@@ -218,21 +247,40 @@ export class SharesService {
         .map(item => item.filePath || item.photoUrl)
         .filter(value => Boolean(value) && !keep.has(value));
 
+      if (letterProvided) {
+        const oldLetterPath = row.letterFilePath || row.letterUrl;
+        const nextLetterPath = letter?.filePath || letter?.url;
+        if (oldLetterPath && oldLetterPath !== nextLetterPath) {
+          stale.push(oldLetterPath);
+        }
+      }
+
       await tx.delete(sharePhoto).where(eq(sharePhoto.shareId, row.id));
-      await tx.insert(sharePhoto).values(
-        photos.map((photo, index) => ({
-          shareId: row.id,
-          photoUrl: photo.url,
-          bucketId: photo.bucketId ?? null,
-          filePath: photo.filePath ?? null,
-          width: 0,
-          height: 0,
-          sortOrder: index,
-        })),
-      );
+      if (photos.length) {
+        await tx.insert(sharePhoto).values(
+          photos.map((photo, index) => ({
+            shareId: row.id,
+            photoUrl: photo.url,
+            bucketId: photo.bucketId ?? null,
+            filePath: photo.filePath ?? null,
+            width: 0,
+            height: 0,
+            sortOrder: index,
+          })),
+        );
+      }
       await tx
         .update(share)
-        .set({ updatedAt: new Date() })
+        .set({
+          updatedAt: new Date(),
+          ...(letterProvided
+            ? {
+                letterUrl: letter?.url ?? null,
+                letterBucketId: letter?.bucketId ?? null,
+                letterFilePath: letter?.filePath ?? null,
+              }
+            : {}),
+        })
         .where(eq(share.id, row.id));
 
       return stale;
@@ -241,12 +289,14 @@ export class SharesService {
     await this.removeFiles(removedPaths, false);
 
     const updated = await this.listPhotos([row.id]);
+    const nextLetterUrl = letterProvided ? letter?.url : row.letterUrl;
     return {
       state: 'active',
       code: row.code,
       expiresAt: row.expiresAt.toISOString(),
       encrypted: true,
       photos: updated.map(photo => ({ id: photo.id, url: photo.url })),
+      letter: nextLetterUrl ? { url: nextLetterUrl } : undefined,
     };
   }
 
@@ -260,6 +310,8 @@ export class SharesService {
         id: share.id,
         code: share.code,
         editToken: share.editToken,
+        letterUrl: share.letterUrl,
+        letterFilePath: share.letterFilePath,
       })
       .from(share)
       .where(eq(share.code, normalized))
@@ -293,6 +345,8 @@ export class SharesService {
     const paths = photos
       .map(photo => photo.filePath || photo.photoUrl)
       .filter((value): value is string => Boolean(value));
+    const letterPath = row.letterFilePath || row.letterUrl;
+    if (letterPath) paths.push(letterPath);
 
     await this.removeFiles(paths, true);
 
@@ -336,6 +390,13 @@ export class SharesService {
       })
       .from(sharePhoto)
       .where(inArray(sharePhoto.shareId, ids));
+    const letters = await this.db
+      .select({
+        letterUrl: share.letterUrl,
+        letterFilePath: share.letterFilePath,
+      })
+      .from(share)
+      .where(inArray(share.id, ids));
 
     await this.db.transaction(async tx => {
       await tx
@@ -348,6 +409,10 @@ export class SharesService {
     const paths = photos
       .map(photo => photo.filePath || photo.photoUrl)
       .filter((value): value is string => Boolean(value));
+    for (const letter of letters) {
+      const path = letter.letterFilePath || letter.letterUrl;
+      if (path) paths.push(path);
+    }
     await this.removeFiles(paths, false);
   }
 
@@ -371,15 +436,15 @@ export class SharesService {
     } catch (error) {
       if (strict) {
         this.logger.error(
-          '分享照片文件删除失败',
+          '分享文件删除失败',
           error instanceof Error ? error.stack : String(error),
         );
         throw new InternalServerErrorException(
-          '分享照片文件删除失败，请重试',
+          '分享文件删除失败，请重试',
         );
       }
       this.logger.warn(
-        `过期照片文件删除失败，共 ${unique.length} 个，等待下次清理`,
+        `过期分享文件删除失败，共 ${unique.length} 个，等待下次清理`,
         error instanceof Error ? error.message : String(error),
       );
     }
@@ -424,7 +489,6 @@ export class SharesService {
   }
 
   private normalizePhotos(photos: SharePhotoInput[]): SharePhotoInput[] {
-    if (!photos.length) throw new BadRequestException('至少需要一张照片');
     if (photos.length > SHARE_MAX_PHOTOS) {
       throw new BadRequestException(`最多只能分享 ${SHARE_MAX_PHOTOS} 张照片`);
     }
@@ -439,6 +503,18 @@ export class SharesService {
         filePath: photo.filePath?.trim() || undefined,
       };
     });
+  }
+
+  private normalizeLetter(letter: ShareLetterInput): ShareLetterInput {
+    const url = letter.url.trim();
+    if (!/^(https?:\/\/|\/)/.test(url)) {
+      throw new BadRequestException('信件地址不合法');
+    }
+    return {
+      url,
+      bucketId: letter.bucketId?.trim() || undefined,
+      filePath: letter.filePath?.trim() || undefined,
+    };
   }
 
   private normalizeCode(code: string): string {

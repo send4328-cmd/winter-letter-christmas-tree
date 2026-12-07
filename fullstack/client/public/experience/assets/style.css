@@ -241,6 +241,7 @@ button:focus-visible { outline: 2px solid #d6e8cf; outline-offset: 5px; }
 /* 手势小窗：镜像的摄像头画面 + 关键点描边 */
 .gesture-dock {
   position: absolute;
+  transition: opacity 200ms ease, transform 200ms ease;
   z-index: 5;
   right: clamp(18px, 3vw, 48px);
   bottom: clamp(62px, 9vh, 108px);
@@ -265,7 +266,12 @@ button:focus-visible { outline: 2px solid #d6e8cf; outline-offset: 5px; }
   transition: background 160ms, border-color 160ms, color 160ms;
 }
 .gesture-close:hover { background: rgba(24, 46, 38, .85); border-color: rgba(198, 232, 214, .62); color: #f2fbf5; }
-.gesture-dock.is-error .gesture-close { display: none; }
+.gesture-dock.is-error .gesture-close { display: grid; }
+.gesture-dock.is-dismissing {
+  opacity: 0;
+  transform: translateY(8px) scale(.98);
+  pointer-events: none;
+}
 .gesture-restore {
   display: none; margin: 0; padding: 8px 14px;
   border: 0; background: none; cursor: pointer; white-space: nowrap;
@@ -291,10 +297,13 @@ button:focus-visible { outline: 2px solid #d6e8cf; outline-offset: 5px; }
 .gesture-dock.is-min .gesture-close { display: none; }
 .gesture-dock.is-min .gesture-restore { display: block; }
 /* 摄像头拿不到时，不显示黑画面，只留一行说明 */
-.gesture-dock.is-error { aspect-ratio: auto; }
+.gesture-dock.is-error {
+  aspect-ratio: auto;
+  width: clamp(196px, 19vw, 252px);
+}
 .gesture-dock.is-error video, .gesture-dock.is-error canvas { display: none; }
 .gesture-dock.is-error .gesture-state {
-  position: static; padding: 11px 13px 6px; background: none;
+  position: static; padding: 12px 34px 6px 13px; background: none;
   line-height: 1.7; font-size: 11px; white-space: pre-line;
 }
 .gesture-open {
@@ -553,6 +562,7 @@ button:focus-visible { outline: 2px solid #d6e8cf; outline-offset: 5px; }
 
 /* ── 分享版新增 ── */
 html[data-mode="share"] #share-toggle { display: none; }
+html[data-mode="share"] #write-letter { display: none; }
 #write-own { display: none; }
 html[data-mode="share"] #write-own { display: inline-block; }
 html[data-mode="share"] .album-add { display: none !important; }
@@ -560,6 +570,17 @@ html[data-mode="share"] .album-remove { display: none !important; }
 .album-tip { display: flex; flex-direction: column; gap: 4px; line-height: 1.55; }
 .album-tip span:first-child { color: rgba(236, 226, 208, .46); }
 .album-tip span + span { color: rgba(240, 214, 160, .44); }
+.album-own {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(240, 214, 160, .82);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.album-own:hover { color: #f6e6c4; }
 .album-note {
   margin: 8px 2px 2px;
   padding: 7px 9px;

@@ -19,9 +19,14 @@ interface ShareStatusOverlayProps {
     | 'legacy'
     | 'error';
   message?: string;
+  onRetry?: () => void;
 }
 
-const ShareStatusOverlay = ({ status, message }: ShareStatusOverlayProps) => {
+const ShareStatusOverlay = ({
+  status,
+  message,
+  onRetry,
+}: ShareStatusOverlayProps) => {
   const navigate = useNavigate();
   const [link, setLink] = useState('');
   const [inputError, setInputError] = useState('');
@@ -135,6 +140,17 @@ const ShareStatusOverlay = ({ status, message }: ShareStatusOverlayProps) => {
               </p>
             ) : null}
           </form>
+        ) : null}
+
+        {status === 'error' && onRetry ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onRetry}
+            className="mt-5 min-h-10 w-full rounded-xl border-[#f0d6a0]/40 bg-transparent text-[12px] tracking-[0.12em] text-[#f7e6c4] hover:bg-[#f0d6a0]/10"
+          >
+            重新取回这封信
+          </Button>
         ) : null}
 
         <Link

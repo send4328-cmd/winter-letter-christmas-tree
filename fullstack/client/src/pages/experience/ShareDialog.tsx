@@ -20,7 +20,12 @@ import {
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 
-import { SHARE_MAX_PHOTOS } from '@shared/api.interface';
+import {
+  LETTER_RECIPIENT_LABELS,
+  SHARE_EMPTY_CONTENT_MESSAGE,
+  SHARE_MAX_PHOTOS,
+  type LetterContent,
+} from '@shared/api.interface';
 import PhotoStrip from './PhotoStrip';
 import { formatExpiry } from './share-storage';
 import type { AlbumPhoto, StoredShare } from './types';
@@ -30,6 +35,7 @@ interface ShareDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   photos: AlbumPhoto[];
+  letter: LetterContent | null;
   shareRecord: StoredShare | null;
   shareUrl: string;
   busy: boolean;
@@ -38,6 +44,8 @@ interface ShareDialogProps {
   shareDeleted: boolean;
   deleting: boolean;
   onPublish: () => void;
+  onEmptyPublish: () => void;
+  onWriteLetter: () => void;
   onCopy: () => void;
   onDelete: () => Promise<void>;
 }
@@ -46,6 +54,7 @@ const ShareDialog = ({
   open,
   onOpenChange,
   photos,
+  letter,
   shareRecord,
   shareUrl,
   busy,
@@ -54,23 +63,86 @@ const ShareDialog = ({
   shareDeleted,
   deleting,
   onPublish,
+  onEmptyPublish,
+  onWriteLetter,
   onCopy,
   onDelete,
 }: ShareDialogProps) => {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   useEffect(() => {
     if (shareDeleted) setConfirmOpen(false);
   }, [shareDeleted]);
 
   useEffect(() => {
-    if (!open) setConfirmOpen(false);
+    if (!open) {
+      setConfirmOpen(false);
+      setInviteOpen(false);
+    }
   }, [open]);
+
+  const canPublish = photos.length > 0 || Boolean(letter);
+  const hasExistingLetter =
+    Boolean(letter) || Boolean(shareRecord?.letterFingerprint);
+
+  useEffect(() => {
+    if (hasExistingLetter) setInviteOpen(false);
+  }, [hasExistingLetter]);
+
+  const startPublish = () => {
+    if (busy) return;
+    if (!canPublish) {
+      onEmptyPublish();
+      return;
+    }
+    if (hasExistingLetter) {
+      setInviteOpen(false);
+      onPublish();
+      return;
+    }
+    setInviteOpen(true);
+  };
 
   const handleConfirmDelete = async () => {
     await onDelete();
     setConfirmOpen(false);
   };
+
+  const invitePanel = inviteOpen ? (
+    <div className="rounded-xl border border-[#f0d6a0]/22 bg-[#0a1d16] px-3.5 py-4">
+      <p className="text-[12.5px] leading-relaxed text-[#f7e6c4]/88">
+        要不要再写一封信，把这份冬日的温柔一起送给 TA？
+      </p>
+      {letter ? (
+        <p className="mt-1.5 text-[11px] leading-relaxed text-[#f0d6a0]/55">
+          已经写好一封信，会随链接一起寄出。
+        </p>
+      ) : null}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Button
+          type="button"
+          disabled={busy}
+          onClick={onWriteLetter}
+          className="h-10 rounded-xl bg-[#d9b978] text-[12.5px] text-[#04100c] hover:bg-[#e8ca8f]"
+        >
+          写一封信
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            setInviteOpen(false);
+            onPublish();
+          }}
+          className="h-10 rounded-xl border-[#f0d6a0]/30 bg-transparent text-[12.5px] text-[#f7e6c4] hover:bg-[#f0d6a0]/10"
+        >
+          暂时不写
+        </Button>
+      </div>
+    </div>
+  ) : null;
 
   return (
     <>
@@ -90,7 +162,7 @@ const ShareDialog = ({
               把这棵极光圣诞树，寄给朋友
             </DialogTitle>
             <DialogDescription className="text-[13px] leading-relaxed text-[#f5ead4]/62">
-              相册里的照片会挂上树，在浏览器里加密后生成一条链接。朋友打开链接、在本地解密后就能看到这些照片，不用再自己上传。
+              相册中的照片和你写下的信件，会先在浏览器里加密，再生成专属分享链接。朋友打开链接后，内容将在浏览器本地解密，随后便能看到你分享的照片和信件。
             </DialogDescription>
           </DialogHeader>
 
@@ -104,9 +176,37 @@ const ShareDialog = ({
             <PhotoStrip photos={photos} />
           </div>
 
+          <div className="rounded-xl border border-[#f0d6a0]/20 bg-[#f0d6a0]/7 px-3.5 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] tracking-[0.22em] text-[#f0d6a0]/55">
+                  随链接一起寄出的一封信
+                </p>
+                {letter ? (
+                  <p className="mt-1 truncate text-[12.5px] text-[#f7e6c4]/86">
+                    {LETTER_RECIPIENT_LABELS[letter.recipient]} ·{' '}
+                    {letter.salutation.replace(/[:：]\s*$/u, '')}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-[12.5px] text-[#f7e6c4]/86">
+                    还未写下这封信
+                  </p>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={onWriteLetter}
+                className="h-8 shrink-0 border-[#f0d6a0]/30 bg-transparent px-3 text-[11px] text-[#f7e6c4] hover:bg-[#f0d6a0]/10"
+              >
+                {letter ? '修改这封信' : '写一封吧'}
+              </Button>
+            </div>
+          </div>
+
           <p className="rounded-xl border border-[#f0d6a0]/18 bg-[#f0d6a0]/6 px-3.5 py-3 text-[11.5px] leading-relaxed text-[#f6e6c8]/72">
-            照片在浏览器里加密后再上传，服务端只保存密文；解密密钥只放在分享链接的 # 后面。
-            照片仅用于本页展示，7 天后自动删除。请勿上传违法或侵犯他人隐私的照片。
+            照片和信件都会在浏览器里加密后再上传，服务端只保存密文；解密密钥只放在分享链接的 # 后面。内容仅用于本页展示，7 天后自动删除。请勿上传违法或侵犯他人隐私的内容。
           </p>
 
           {shareDeleted ? (
@@ -127,21 +227,22 @@ const ShareDialog = ({
                 role="status"
                 className="rounded-lg border border-[#f0b5a0]/18 bg-[#f0b5a0]/6 px-3 py-2 text-[11.5px] leading-relaxed text-[#f6d8c8]/78"
               >
-                分享已删除，服务器上的照片已清理。
+                分享已删除，服务器上的照片和信件已清理。
               </p>
               <Button
                 type="button"
-                disabled={busy || photos.length === 0}
-                onClick={onPublish}
+                disabled={busy}
+                onClick={startPublish}
                 className="h-11 w-full rounded-xl border border-[#f0d6a0]/45 bg-[#f0d6a0] text-[13px] font-medium tracking-[0.12em] text-[#06130f] hover:bg-[#f6e0b4] disabled:opacity-45"
               >
                 {busy ? '正在上传…' : '重新生成分享'}
               </Button>
-              {!photos.length ? (
+              {!canPublish ? (
                 <p className="text-[11px] text-[#f5ead4]/45">
-                  先在页面右上角的「相册」里放几张照片，再来分享。
+                  {SHARE_EMPTY_CONTENT_MESSAGE}
                 </p>
               ) : null}
+              {invitePanel}
             </div>
           ) : shareRecord ? (
             <div className="space-y-2.5">
@@ -192,7 +293,7 @@ const ShareDialog = ({
                 </p>
               )}
               <p className="text-[11px] text-[#f5ead4]/45">
-                {formatExpiry(shareRecord.expiresAt)} 失效，届时照片会一起删除。
+                {formatExpiry(shareRecord.expiresAt)} 失效，届时照片和信件会一起删除。
               </p>
             </div>
           ) : null}
@@ -211,8 +312,8 @@ const ShareDialog = ({
               <div className="flex flex-col gap-2.5">
                 <Button
                   type="button"
-                  disabled={busy || deleting || photos.length === 0}
-                  onClick={onPublish}
+                  disabled={busy || deleting}
+                  onClick={startPublish}
                   className="h-11 w-full rounded-xl border border-[#f0d6a0]/45 bg-[#f0d6a0] text-[13px] font-medium tracking-[0.12em] text-[#06130f] hover:bg-[#f6e0b4] disabled:opacity-45"
                 >
                   {busy
@@ -228,12 +329,14 @@ const ShareDialog = ({
                     相册有变化，更新后链接不变。
                   </p>
                 ) : null}
-                {!photos.length ? (
+                {!canPublish ? (
                   <p className="text-[11px] text-[#f5ead4]/45">
-                    先在页面右上角的「相册」里放几张照片，再来分享。
+                    {SHARE_EMPTY_CONTENT_MESSAGE}
                   </p>
                 ) : null}
               </div>
+
+              {invitePanel}
 
               {shareRecord ? (
                 <div className="flex justify-end">
@@ -265,7 +368,7 @@ const ShareDialog = ({
               确定删除这条分享链接？
             </AlertDialogTitle>
             <AlertDialogDescription className="text-[12.5px] leading-relaxed text-[#f5ead4]/66">
-              删除后链接立即失效，服务器上的照片会一并删除；对方再打开只会看到「已删除」，且无法恢复。
+              删除后链接立即失效，服务器上的照片和信件会一并删除；对方再打开只会看到「已删除」，且无法恢复。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2">

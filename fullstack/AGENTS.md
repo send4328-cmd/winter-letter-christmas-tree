@@ -1,68 +1,87 @@
 # 冬日来信 · 极光圣诞树
 
-沉浸式单页应用：星尘极光圣诞树、名字汇聚、语音祝福、粒子烟花与手绘照片相框。支持本地上传照片，也支持生成 7 天有效的端到端加密分享链接，让朋友在浏览器里解密后看到同一批照片。
+沉浸式单页应用：星尘极光圣诞树、名字汇聚、语音祝福、粒子烟花与手绘照片相框。支持本地上传照片、写一封冬日来信，也支持生成 7 天有效的端到端加密分享链接，让朋友在浏览器里解密后看到同一批照片和/或信件。
+
+信件与照片共用同一条分享链接和同一个密钥，三种组合都支持：只寄信、只寄照片、信加照片。
 
 ## 架构
 
 - **React 外壳**：`client/src/pages/experience/ExperiencePage.tsx` 全屏承载页面，负责分享码路由、服务端读取、分享对话框与状态覆盖层。
 - **体验页 iframe**：原始静态页拆分为 `client/src/pages/experience/experience.html`（HTML）与 `client/public/experience/assets/*`（脚本、样式、音频、贴图）。HTML 通过 `?raw` 内嵌为字符串，注入 `<base href="...experience/">` 与 `window.__NOEL_MODE__` 后用 `srcDoc` 渲染。不要改回直接请求 `experience/index.html`：开发态 HTML 请求会被平台页面路由接管，返回 React 应用造成 404。
 - **iframe 与宿主通信**：`client/public/experience/assets/bridge.js` 通过 `postMessage` 与宿主互发消息，按 `event.source` 校验来源。
-  - 子 → 父：`noel:bridge-ready`、`noel:album-ready`、`noel:album-change`、`noel:open-share`、`noel:write-own`
-  - 父 → 子：`noel:shared-photos`、`noel:share-error`
-- **模式**：无分享码为 `local`，照片只存浏览器；带 `/s/:code#k=<密钥>` 为 `share`，隐藏上传/删除/分享入口，等待宿主从 URL 片段取密钥并在浏览器本地解密服务端密文。密钥缺失时为 `incomplete`，旧版明文分享为 `legacy`，解密失败为 `decrypt-error`，发送者已删除为 `deleted`，过期仍为 `expired`，链接写错/不存在为 `notfound`。
+  - 子 → 父：`noel:bridge-ready`、`noel:album-ready`、`noel:album-change`、`noel:open-share`、`noel:open-letter`、`noel:write-own`
+  - 父 → 子：`noel:shared-photos`、`noel:share-error`、`noel:share-pending`、`noel:letter-start`、`noel:letter-error`
+- **模式**：无分享码为 `local`，照片与信件草稿只存浏览器；带 `/s/:code#k=<密钥>` 为 `share`，隐藏上传/删除/分享/写封信入口，等待宿主从 URL 片段取密钥并在浏览器本地解密服务端密文。密钥缺失时为 `incomplete`，旧版明文分享为 `legacy`，解密失败为 `decrypt-error`，发送者已删除为 `deleted`，过期仍为 `expired`，链接写错/不存在为 `notfound`。
+- **写信与收信**：宿主渲染 `LetterComposer.tsx`（居中弹层、四类收信对象、称呼/正文/落款可编辑、取消/确认/删除、底部说明）与 `LetterExperience.tsx`（信封开启、信纸抽出、正文内部滚动、收下后退出）。控制栏「写封信」进写信弹层；收信端先挂起名字卡片，收下后再用实际称呼启动粒子汇聚。
+- **写信保存时机**：确认只把信保存在浏览器本地，关闭弹层或点取消都不上传；只有分享弹窗点「生成分享链接 / 更新分享内容」时才加密上传。已有有效信件时分享弹窗跳过写信邀请，直接按当前内容生成或更新。
+- **可分享门槛**：当前实际有至少一张照片或一封有效信件才允许生成/同步；两者都空时按钮可点击但只显示提示，不发请求、不更新链接，历史链接也不作为可同步理由。当前内容变化后立即重算，不能回退到本地历史指纹。服务端创建与更新同样拒绝空内容。
 - **三态链接**：`GET /api/shares/:code` 用 `share_tombstone` 区分：墓碑 `deleted` 返回 200 + `{ state: 'deleted' }`；墓碑或现存分享已过期返回 410；无分享且无墓碑返回 404。三种状态使用不同提示文案，已删除不会进入解密失败或链接不完整分支。
 - **音频与时序**：背景音乐 `loop.mp3`、祝福语音 `greeting.mp3`，启动时先 fetch 成 blob URL 再播放；播放被拦时保留手势监听直到真正出声。祝福语音与烟花同在 `FIRST_GRAIN` 触发，语音失败不影响烟花。
 
 ## 数据
 
 - **本地相册**：IndexedDB `noel-album`（库 1，store `photos`）。选图时在浏览器内缩放到长边 1400px、`image/jpeg` 质量 0.86；最多 10 张、单张 ≤15MB，无保留原图选项。
-- **端到端加密**：照片在浏览器内用 AES-GCM-256 加密后再上传。每张照片随机 12 字节 IV，密文格式为 `[版本字节 0x01][12 字节 IV][密文+GCM tag]`，AAD 为 `noel-share-v1`。密钥为 32 字节随机数、base64url 编码后 43 字符，只出现在分享链接 `#` 片段和浏览器 localStorage（用于再次复制/更新），不出现在路径、查询参数、请求体、接口返回或服务端日志。
+- **本地信件草稿**：`letter-storage.ts` 用 localStorage 保存最近一次信件，结构经 `isLetterContent` 校验；删除这封信时清空草稿。分享模式不读取本地草稿。
+- **删信待同步**：本地分享记录用 `letterRemoved` 标记信件已删除但尚未同步；若仍有照片，下次更新发送 `letter: null`，服务端清掉信件列和密文文件后清除标记。若没有照片，删信后当前内容为空，禁止同步，旧链接保持原样。
+- **默认文案**：`letter-defaults.ts` 固定四类模板；切换收信对象时载入该类的默认值，已编辑内容按类别留在草稿里，切回不覆盖。`formatLetterBody` 为每个非空段落加两个全角空格缩进，编辑失焦、提交和接收端渲染都复用该函数。
+- **端到端加密**：照片与信件都在浏览器内用 AES-GCM-256 加密后再上传。每份内容随机 12 字节 IV，密文格式为 `[版本字节 0x01][12 字节 IV][密文+GCM tag]`，AAD 为 `noel-share-v1`。密钥为 32 字节随机数、base64url 编码后 43 字符，只出现在分享链接 `#` 片段和浏览器 localStorage（用于再次复制/更新），不出现在路径、查询参数、请求体、接口返回或服务端日志。信件将 JSON（收信对象、称呼、正文、落款）序列化后走同一字节加密函数。
+- **信件密文**：`uploadShareLetter` 上传加密后的 JSON，文件名仍为 18 字节随机 base64url、无扩展名、`application/octet-stream`；分享记录只保存 `letter_url` / `letter_bucket_id` / `letter_file_path`。
 - **上传文件**：文件名为 18 字节随机 base64url，无扩展名，类型 `application/octet-stream`；服务端只存密文与随机路径，不存原文件名、扩展名、宽高、EXIF 或明文缩略图。
 - **密文下载**：`download_url` 是根路径 `/spark/app/<appId>/runtime/...`，不是应用基路径下的资源。前端下载必须按 `window.location.origin` 取绝对路径，并显式覆盖 `axiosForBackend` 的 `baseURL: ''`；否则会被拼成 `/app/<appId>/spark/...`，拿到应用路由响应而非密文字节，表现为接收端解密失败。
 - **照片分配**：前 6 张挂在固定树框，第 7～10 张进入环绕树体的悬浮相册环；环半径按照片宽度自动扩展，10 张时环上照片互不重叠。
-- **PostgreSQL**：`share`（分享码、editToken、过期时间）与 `share_photo`（外键级联、排序、bucket/filePath、密文 URL）。`width` / `height` 固定写 0，仅作为密文记录占位，不承载真实尺寸。RLS 允许匿名读写。
+- **PostgreSQL**：`share`（分享码、editToken、过期时间、信件密文引用）与 `share_photo`（外键级联、排序、bucket/filePath、密文 URL）。`width` / `height` 固定写 0，仅作为密文记录占位，不承载真实尺寸。RLS 允许匿名读写。
+- **信件列**：`share.letter_url`、`share.letter_bucket_id`、`share.letter_file_path` 均可空；没有照片时可以只存信，没有信时可以只存照片。
 - **墓碑表**：`share_tombstone`（`code` 唯一、`state` 为 `deleted` / `expired`）记录已删除或已过期分享的链接状态，不保存照片、密钥或 editToken。新分享码生成时会跳过已有墓碑码。
 - **有效期**：创建后 7 天。读取过期分享返回 410，删除记录与文件并写入 `expired` 墓碑；创建/读取时顺带清理过期批次。`server/modules/shares/shares.automation.ts` 绑定 `daily_share_purge` 定时任务（每天 03:00 Asia/Shanghai）兜底清理，触发器已启用，发布后随线上版本执行。
 - **文件存储**：前端 `getDataloom()` + `getDefaultBucketId()` 上传密文；服务端 `FileService.remove` 清理过期或更新替换掉的文件。
 
 ## 接口（均匿名）
 
-- `POST /api/shares` 创建分享，必须带 `encryptionVersion: 1`；返回 `code`、`editToken`、`expiresAt`、`encrypted: true`、照片密文引用
-- `GET /api/shares/:code` 读取分享；不存在 404，过期 410；密文分享返回 `encrypted: true` 与照片密文引用，旧版明文分享返回 `encrypted: false` 且 `photos: []`
-- `PUT /api/shares/:code` 用 `editToken` 整体替换照片，同样必须带 `encryptionVersion: 1`；令牌不符 403，过期 410
-- `DELETE /api/shares/:code` 删除分享；请求体 `{ editToken }`。只有持有该分享 editToken 的创建者可删，令牌不符 403。删除顺序为：严格删除全部密文文件（任一文件删除失败即中止，不改数据库），再在同一事务里写入 / 更新 `deleted` 墓碑并删除 `share`（`share_photo` 级联删除）。重复删除已删除分享、删除已过期分享均幂等返回 `{ deleted: true }`。
+- `POST /api/shares` 创建分享，必须带 `encryptionVersion: 1`；可带 `photos`、`letter` 或两者，但必须至少有一张照片或一封信；空内容返回 400；返回 `code`、`editToken`、`expiresAt`、`encrypted: true`、照片与信件密文引用
+- `GET /api/shares/:code` 读取分享；不存在 404，过期 410；密文分享返回 `encrypted: true`、照片密文引用和可选 `letter`，旧版明文分享返回 `encrypted: false` 且 `photos: []`
+- `PUT /api/shares/:code` 用 `editToken` 整体替换照片，可按需带上 `letter`；`letter: null` 表示移除信件；更新后必须仍至少有一张照片或一封信，空内容返回 400；同样必须带 `encryptionVersion: 1`；令牌不符 403，过期 410
+- `DELETE /api/shares/:code` 删除分享；请求体 `{ editToken }`。只有持有该分享 editToken 的创建者可删，令牌不符 403。删除顺序为：严格删除全部密文文件（含信件，任一文件删除失败即中止，不改数据库），再在同一事务里写入 / 更新 `deleted` 墓碑并删除 `share`（`share_photo` 级联删除）。重复删除已删除分享、删除已过期分享均幂等返回 `{ deleted: true }`。
 - `POST /api/shares/purge` 清理过期分享
 
 共享类型在 `shared/api.interface.ts`；前端请求在 `client/src/api/shares.ts`。服务端只校验密文版本标记，无法验证上传内容是否真为密文；它不持有密钥，也不能解密。
 
 ## 交互约定
 
-- 右上角入口由体验页自身渲染：分享（仅本地模式）、相册、手势、音乐、重播；分享访客视图最后一项为「写一封自己的」（仅 share 模式显示）。点击时先暂停 iframe 内全部音频并复位祝福，再向宿主发 `noel:write-own`；宿主 `navigate('/')` 回到本地创作，不复用分享照片。
+- 右上角入口由体验页自身渲染：分享（仅本地模式）、写封信（仅本地模式）、相册、手势、音乐、重播；分享访客视图最后一项为「写一封自己的」（仅 share 模式显示）。点击时先暂停 iframe 内全部音频并复位祝福，再向宿主发 `noel:write-own`；宿主 `navigate('/')` 回到本地创作，不复用分享照片。
+- 写信页是居中弹层，尺寸与分享弹窗一致（宽 `min(92vw, 520px)`，内部纵向滚动，背景可见圣诞树）；顶部文案为「把这份极光，送给此刻的 TA」；称呼/正文/落款不带必填星号，三段之间留出间距，正文每段首行缩进两个全角字符。
+- 写信页顶部有「取消」，放弃本次编辑并关闭，不保存、不上传；已有信件时显示「删除这封信」，二次确认后清空本地草稿并标记待同步。
+- 分享弹窗固定结构：WINTER LETTER + 标题「把这棵极光圣诞树，寄给朋友」、统一加密说明、「相册里的照片」计数与空态、「随链接一起寄出的一封信」卡片、底部加密说明与主按钮；不因内容组合换顺序或隐藏区块。没有有效信件时卡片显示「还未写下这封信」+「写一封吧」，有信时显示「对象 · 称呼」+「修改这封信」。
+- 分享弹窗只在当前没有有效信件且没有历史信件时显示「要不要再写一封信」邀请；已有有效信件或历史信件时「生成分享链接 / 更新分享内容」直接按当前内容上传，不再弹邀请。当前内容为空时点击主按钮只显示「请先上传照片，或者写一封信，再分享这份冬日的温暖吧。」，不发请求。确认写信后只回填本地草稿，等用户点生成/更新才上传。
+- 收信方没有照片时，相册的「最多 10 张……」提示下补一句「TA 没有上传照片，你可以 写一封自己的」，其中「写一封自己的」复用右上角同一入口，直接回到本地创作。
+- 接收端有信时不显示名字输入：先显示取回状态，再播信封开启与信纸抽出动画；称呼、正文、落款按书信格式展示，长内容在信纸内部滚动；点「收下」后信封平滑退出，再用实际称呼（去掉末尾冒号）启动原粒子汇聚。无信链接行为不变。
 - 分享链接格式：`<应用地址>/s/<分享码>#k=<43 字符 base64url 密钥>`。复制按钮与地址栏复制都保留 `#k=`；路径里的分享码可见，密钥只在片段里，浏览器不会把它发给服务器。
 - 分享对话框由 React 渲染，展示相册照片、7 天删除说明、生成/更新链接与复制。
-- 删除入口在弹窗主按钮下方右下角，次级小号文字按钮"删除分享链接"，不与主按钮同等醒目。点击后弹出二次确认，说明"链接立即失效、服务器照片一并删除、对方只能看到已删除、无法恢复"，提供"取消"和"确认删除"。确认后按钮显示"删除中…"并禁用；成功后弹窗切为已删除状态：链接输入框置灰不可复制，显示"分享已删除，服务器上的照片已清理。"，保留"重新生成分享"入口；失败显示"删除失败，请重试"，不切换为已删除。
+- 删除入口在弹窗主按钮下方右下角，次级小号文字按钮"删除分享链接"，不与主按钮同等醒目。点击后弹出二次确认，说明"链接立即失效、服务器照片和信一并删除、对方只能看到已删除、无法恢复"，提供"取消"和"确认删除"。确认后按钮显示"删除中…"并禁用；成功后弹窗切为已删除状态：链接输入框置灰不可复制，显示"分享已删除，服务器上的照片和信已清理。"，保留"重新生成分享"入口；失败显示"删除失败，请重试"，不切换为已删除。
 - 删除成功后清空本地分享记录与密文上传缓存，重新生成时必须重新加密上传，不能复用已删文件。
-- 分享模式仍保留开场写名字、语音、烟花、相框拖动旋转与查看大图；相册只读。
+- 无信分享模式仍保留开场写名字、语音、烟花、相框拖动旋转与查看大图；有信分享先读信，收下后再进入名字汇聚。相册只读。
 - 打开缺密钥或被截断的链接时显示「链接不完整，请向发件人重新要一份完整链接」，并提供重新粘贴完整链接的输入入口；旧版不带密钥的分享链接同样走这个提示。旧版分享即使被附上密钥，也只会显示旧版提示，不再下发明文照片。
 - 解密失败时显示明确错误，不回退到明文；加密失败或浏览器不支持 Web Crypto 时直接报错，不上传明文。
 - 悬浮相册环在前后半圈交界处用约 0.7 秒透明度过渡，避免左右边缘硬切；照片查看浮层不受影响。
 - 移动端控制栏强制单行：`flex-wrap: nowrap`，按钮字号 10～11px、间距自适应；祝福/烟花出现后共 7 项也不换行、不溢出。
+- 手势权限失败提示为可关闭状态卡：文案说明「请允许摄像头权限，或在系统浏览器中打开本页」；约 4.8 秒自动滑出，点击卡片或右上角关闭立即收起；收起后不自动复弹，再次点「手势」才重新请求权限。
+- 写信弹层为深绿玻璃卡片，遮罩保留圣诞树背景；标题手写体，正文可纵向滚动，底部固定确认与本地保存说明。
 - 上传区域与分享对话框必须保留说明：照片仅用于本页展示、7 天后自动删除；禁止上传违法或侵犯他人隐私的照片。
 
 ## 服务端可见信息
 
-- 应用数据库：`share.code`、`share.edit_token`、`share.expires_at`、审计时间与操作者；`share_photo.photo_url`、`bucket_id`、`file_path`、`sort_order`、固定为 0 的 `width` / `height`；`share_tombstone.code`、`state`、审计时间与操作者。
-- 文件存储：密文对象、随机对象名、bucket、路径、字节大小、上传时间、`application/octet-stream` 类型。
-- 请求体：`encryptionVersion`、照片密文引用；不包含密钥、原文件名、扩展名、真实宽高或 EXIF。
-- 服务端看不到照片内容、原始文件名、图片类型、真实尺寸、拍摄时间，也无法自行解密；密文字节大小和上传时间仍可见。
+- 应用数据库：`share.code`、`share.edit_token`、`share.expires_at`、`share.letter_url`、`share.letter_bucket_id`、`share.letter_file_path`、审计时间与操作者；`share_photo.photo_url`、`bucket_id`、`file_path`、`sort_order`、固定为 0 的 `width` / `height`；`share_tombstone.code`、`state`、审计时间与操作者。
+- 文件存储：照片与信件的密文对象、随机对象名、bucket、路径、字节大小、上传时间、`application/octet-stream` 类型。
+- 请求体：`encryptionVersion`、照片/信件密文引用；不包含密钥、信件明文、原文件名、扩展名、真实宽高或 EXIF。
+- 服务端看不到照片内容和信件内容、原始文件名、图片类型、真实尺寸、拍摄时间，也无法自行解密；密文字节大小和上传时间仍可见。
 
 ## 视觉
 
 - 全屏、无滚动，深墨绿底 `#04100c`，金铜点缀 `#f0d6a0`，文字暖白 `#f5ead4`。
 - 标题手写体 `"Ma Shan Zheng", "Songti SC", serif`；正文 `"Avenir Next", "PingFang SC", sans-serif`。
-- 弹层为深绿玻璃质感，边框低透明度金色，大圆角与柔和暗影；不引入浅色模式。
+- 弹层为深绿玻璃质感，边框低透明度金色，大圆角与柔和暗影；不引入浅色模式。写信页与分享弹窗使用同一尺寸基线。
 
 ## 检查
 
 - 类型：`npm run type:check`
-- 提交前确认 `GET /api/shares/:code`、`POST /api/shares`、`DELETE /api/shares/:code`、过期 410 与已删除 200 仍符合上述契约。
+- 提交前确认 `GET /api/shares/:code`、`POST /api/shares`、`PUT /api/shares/:code`、`DELETE /api/shares/:code`、过期 410 与已删除 200 仍符合上述契约；三种组合（仅信/仅照片/信+照片）都要能创建和读取。
+- 本地浏览器验收走 `localhost` 时不经过平台网关，`dataloom` 上传与 `/spark/...` 密文下载会 404；这不代表线上不可用。上传链路改用接口测试或发布后预览验证，浏览器验收聚焦写信、邀请、解密展示与收下衔接。

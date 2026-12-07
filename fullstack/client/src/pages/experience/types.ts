@@ -5,12 +5,16 @@ export interface AlbumPhoto {
   height: number;
 }
 
+import type { LetterContent } from '@shared/api.interface';
+
 export interface StoredShare {
   code: string;
   editToken: string;
   expiresAt: string;
   key: string;
   syncedIds: string[];
+  letterFingerprint?: string;
+  letterRemoved?: boolean;
 }
 
 export interface UploadedPhoto {
@@ -23,7 +27,15 @@ export interface UploadedPhoto {
 export type ShareViewState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'ready'; detail: { code: string; expiresAt: string; photos: AlbumPhoto[] } }
+  | {
+      status: 'ready';
+      detail: {
+        code: string;
+        expiresAt: string;
+        photos: AlbumPhoto[];
+        letter?: LetterContent;
+      };
+    }
   | { status: 'notfound' }
   | { status: 'expired' }
   | { status: 'deleted' }

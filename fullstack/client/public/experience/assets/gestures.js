@@ -24,6 +24,7 @@ function initGestures(toggle, dock, video, overlay, stateLabel) {
   let pinch = false;
   let loading = false;
   let answered = false;
+  let errorTimer = 0;
 
   const openTab = document.createElement('button');
   openTab.type = 'button';
@@ -37,14 +38,41 @@ function initGestures(toggle, dock, video, overlay, stateLabel) {
   const closeBtn = dock.querySelector('.gesture-close');
   const restoreBtn = dock.querySelector('.gesture-restore');
   const minimize = min => dock.classList.toggle('is-min', min);
-  closeBtn?.addEventListener('click', () => minimize(true));
+  closeBtn?.addEventListener('click', () => {
+    if (dock.classList.contains('is-error')) {
+      dismissError();
+      return;
+    }
+    minimize(true);
+  });
   restoreBtn?.addEventListener('click', () => minimize(false));
+  dock.addEventListener('click', event => {
+    if (!dock.classList.contains('is-error')) return;
+    if (event.target === openTab || openTab.contains(event.target)) return;
+    dismissError();
+  });
 
   function say(text) { stateLabel.textContent = text; }
+
+  function dismissError() {
+    if (!dock.classList.contains('is-error') || dock.classList.contains('is-dismissing')) return;
+    clearTimeout(errorTimer);
+    dock.classList.add('is-dismissing');
+    errorTimer = setTimeout(() => {
+      dock.classList.remove('is-dismissing');
+      teardown(false);
+    }, 220);
+  }
+
   function fail(text) {
     say(text);
+    dock.classList.remove('is-min', 'is-dismissing');
     dock.classList.add('is-error');
+    closeBtn?.setAttribute('title', '关闭提示');
+    closeBtn?.setAttribute('aria-label', '关闭提示');
     openTab.hidden = false;
+    clearTimeout(errorTimer);
+    errorTimer = setTimeout(dismissError, 4800);
   }
 
   function loadScript(src) {
@@ -157,12 +185,16 @@ function initGestures(toggle, dock, video, overlay, stateLabel) {
   }
 
   async function start() {
-    dock.classList.remove('is-error');
+    clearTimeout(errorTimer);
+    dock.classList.remove('is-error', 'is-dismissing');
+    closeBtn?.setAttribute('title', '收起画面，手势照常识别');
+    closeBtn?.setAttribute('aria-label', '收起画面');
     openTab.hidden = true;
     say('手势引擎加载中…');
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        fail('这个浏览器不支持摄像头\n请在 Chrome / Edge 里打开');
+        teardown(true);
+        fail('摄像头没打开\n请允许摄像头权限，或在系统浏览器中打开本页');
         return;
       }
       say('请求摄像头…');
@@ -197,18 +229,20 @@ function initGestures(toggle, dock, video, overlay, stateLabel) {
       raf = requestAnimationFrame(pump);
     } catch (error) {
       const name = (error && error.name) || '';
+      teardown(true);
       if (/NotAllowed|NotFound|NotReadable|Permission|Security/i.test(name)) {
-        fail('摄像头不可用\n需要在独立标签页里授权');
+        fail('摄像头没打开\n请允许摄像头权限，或在系统浏览器中打开本页');
       } else {
         fail('手势引擎没能启动\n检查网络后点右上角重试');
       }
       console.warn('gesture init failed', error);
-      teardown(true);
     }
   }
 
   function teardown(keepDock) {
     on = false;
+    clearTimeout(errorTimer);
+    dock.classList.remove('is-dismissing');
     cancelAnimationFrame(raf);
     raf = 0;
     if (stream) { stream.getTracks().forEach(track => track.stop()); stream = null; }
@@ -216,7 +250,10 @@ function initGestures(toggle, dock, video, overlay, stateLabel) {
     if (hands) { try { hands.close(); } catch (error) { /* 已经关掉时忽略 */ } hands = null; }
     reset();
     dock.hidden = !keepDock;
-    if (!keepDock) openTab.hidden = true;
+    if (!keepDock) {
+      openTab.hidden = true;
+      dock.classList.remove('is-error');
+    }
     toggle.setAttribute('aria-pressed', 'false');
   }
 

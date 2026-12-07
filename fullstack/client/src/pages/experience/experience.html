@@ -22,6 +22,7 @@
 
       <div class="topline">
         <button id="share-toggle" class="text-button" type="button">分享</button>
+        <button id="write-letter" class="text-button" type="button">写封信</button>
         <button id="album-toggle" class="text-button" type="button" aria-expanded="false" aria-controls="album-panel">相册</button>
         <button id="gesture-toggle" class="text-button" type="button" aria-pressed="false">手势</button>
         <button id="greeting-toggle" class="text-button" type="button" hidden>关闭祝福</button>
@@ -56,6 +57,7 @@
         <p class="album-tip">
           <span>最多 10 张 · 单张不超过 15MB · 自动压缩为长边 1400px 的 JPEG</span>
           <span>照片仅用于本页展示，7 天后自动删除；请勿上传违法或侵犯他人隐私的照片。</span>
+          <span id="album-empty-own" hidden>TA 没有上传照片，你可以 <button class="album-own" id="album-own" type="button">写一封自己的</button></span>
         </p>
       </section>
 

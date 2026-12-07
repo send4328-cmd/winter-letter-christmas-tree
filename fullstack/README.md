@@ -80,22 +80,25 @@ LOG_RESPONSE_BODY=true
 
 所有分享接口均为匿名访问：
 
-- `POST /api/shares` 创建分享
-- `GET /api/shares/:code` 读取分享
-- `PUT /api/shares/:code` 使用 editToken 更新照片
-- `DELETE /api/shares/:code` 使用 editToken 删除分享
+- `POST /api/shares` 创建分享（照片与信件至少一项，两者都没有会被拒绝）
+- `GET /api/shares/:code` 读取分享（区分不存在 / 已删除 / 已过期）
+- `PUT /api/shares/:code` 使用 editToken 更新照片与信件
+- `DELETE /api/shares/:code` 使用 editToken 删除分享并清理密文文件
 - `POST /api/shares/purge` 清理过期分享
 
 共享类型定义在 `shared/api.interface.ts`，前端请求封装在 `client/src/api/shares.ts`。
+
+## 缺失素材
+
+为使仓库可公开，下面两段音频未纳入版本库，使用前请自行放到 `client/public/experience/assets/`：
+
+- `loop.mp3`：背景音乐，约 2.4 MB，112 kbps 立体声 MP3（必须为 MP3，AAC/M4A 在部分国产浏览器内置内核里解码不稳定）
+- `greeting.mp3`：「Merry Christmas」语音祝福
+
+缺少这两个文件时，页面其余部分仍可运行，只是没有声音。
 
 ## 说明
 
 体验页由 React 外壳通过 `srcDoc` 承载静态页面，页面内的交互脚本与 React 外壳通过 `postMessage` 通信。体验页的静态资源位于 `client/public/experience/assets/`。
 
 本项目依赖妙搭平台提供的运行时能力。仅有源码时，数据库、身份认证、文件存储和生产部署需要按平台环境配置后再运行。
-
-## 本仓库里的说明
-
-- 音频未随仓库分发：`client/public/experience/assets/` 下缺 `loop.mp3`（背景音乐）与 `greeting.mp3`（祝福语音），补上这两个文件即可恢复声音，README 之外不需要改代码。
-- 加密参数：AES-GCM-256，每张照片随机 12 字节 IV，密文格式 `[0x01][IV 12B][密文 + tag]`，AAD 为 `noel-share-v1`；密钥是 32 字节随机数，base64url 编码后放在分享链接的 `#k=` 片段里。
-- 运行依赖平台提供的数据库、文件存储与运行时，`npm run dev` 需要 `.env` 里的平台凭证；仓库主要用于代码存档。

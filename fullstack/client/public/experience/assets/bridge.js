@@ -14,6 +14,10 @@
     post({ type: 'noel:open-share' });
   });
 
+  document.querySelector('#write-letter')?.addEventListener('click', () => {
+    post({ type: 'noel:open-letter' });
+  });
+
   document.querySelector('#write-own')?.addEventListener('click', () => {
     document.querySelectorAll('audio').forEach(audio => {
       try {
@@ -29,14 +33,27 @@
     if (event.source !== window.parent) return;
     const data = event.data;
     if (!data || typeof data !== 'object') return;
+    if (data.type === 'noel:share-pending') {
+      mode = 'share';
+      document.documentElement.dataset.mode = 'share';
+      window.__noelLetter?.hold?.();
+    }
     if (data.type === 'noel:shared-photos') {
       mode = 'share';
       document.documentElement.dataset.mode = 'share';
       window.__noelAlbum?.setRemotePhotos(Array.isArray(data.photos) ? data.photos : []);
+      if (data.hasLetter) window.__noelLetter?.hold?.();
+      else window.__noelLetter?.release?.();
+    }
+    if (data.type === 'noel:letter-start') {
+      window.__noelLetter?.start?.(typeof data.name === 'string' ? data.name : '');
     }
     if (data.type === 'noel:share-error') {
       mode = 'share';
       document.documentElement.dataset.mode = 'share';
+    }
+    if (data.type === 'noel:letter-error') {
+      window.__noelLetter?.release?.();
     }
   });
 

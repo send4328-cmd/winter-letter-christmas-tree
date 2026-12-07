@@ -169,6 +169,9 @@ export const share = pgTable("share", {
   code: varchar("code", { length: 8 }).notNull().unique(),
   editToken: varchar("edit_token", { length: 64 }).notNull(),
   expiresAt: customTimestamptz("expires_at", { precision: 3 }).notNull(),
+  letterUrl: text("letter_url"),
+  letterBucketId: text("letter_bucket_id"),
+  letterFilePath: text("letter_file_path"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
