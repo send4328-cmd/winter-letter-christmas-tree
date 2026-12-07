@@ -1,0 +1,25 @@
+# 依赖与产物
+node_modules/
+dist/
+build/
+out.html
+out-*.html
+
+# 音频素材：版权不明，不随仓库分发
+static/*.mp3
+static/*.m4a
+*.mp3
+*.m4a
+
+# 调试与截图
+调试截图/
+工作文件/
+probe-*.js
+g1-*.png
+g2-*.png
+g3-*.png
+
+# 环境变量
+.env
+.env.local
+logs/
