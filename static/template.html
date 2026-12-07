@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<!-- 冬日来信 · 极光粒子圣诞树（交互网页版） -->
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#050b09" />
+    <meta name="description" content="银蓝色粒子织成圣诞树，星顶点亮夜空中的粒子极光。拖动旋转、滚轮缩放，按住不动让星光向四周扩散，松手原路归位。" />
+    <title>冬日来信 · 极光粒子圣诞树</title>
+    <link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin />
+    <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Ma+Shan+Zheng&display=swap" />
+    <style>
+{{CSS}}
+    </style>
+  </head>
+  <body>
+    <main class="experience">
+      <p id="startup-note" role="status">正在准备粒子动画…<small>若提示一直停在这里，请用 Edge 或 Chrome 打开。</small></p>
+      <div class="scene" aria-hidden="true">
+        <canvas id="tree-canvas"></canvas>
+        <canvas id="fireworks-canvas" aria-hidden="true"></canvas>
+      </div>
+      <div class="vignette" aria-hidden="true"></div>
+
+      <div class="topline">
+        <button id="album-toggle" class="text-button" type="button" aria-expanded="false" aria-controls="album-panel">相册</button>
+        <button id="gesture-toggle" class="text-button" type="button" aria-pressed="false">手势</button>
+        <button id="greeting-toggle" class="text-button" type="button" hidden>关闭祝福</button>
+        <button id="fireworks-toggle" class="text-button" type="button" aria-pressed="false" hidden>烟花</button>
+        <button id="music-toggle" class="text-button" type="button" aria-controls="soundtrack" title="Ikson · Christmas">开启音乐</button>
+        <button id="replay" class="text-button" type="button">重播动画</button>
+      </div>
+
+      <form class="name-card" id="name-card" autocomplete="off">
+        <p class="name-q">我想把这份极光，送给此刻的你</p>
+        <div class="name-row">
+          <input id="name-input" type="text" maxlength="12" placeholder="写下你的名字（可留空）" enterkeyhint="go" />
+          <button class="name-go" type="submit">收下</button>
+        </div>
+        <p class="name-tip">你的名字会和 Merry Christmas 一起，由星尘在夜空里汇聚</p>
+        <button class="name-skip" id="name-skip" type="button">先不写，直接看</button>
+      </form>
+
+      <section class="album-panel" id="album-panel" aria-label="回忆相册" hidden>
+        <header class="album-head">
+          <span class="album-title">回忆相册</span>
+          <span class="album-count" id="album-count">0 张</span>
+        </header>
+        <div class="album-grid" id="album-grid">
+          <label class="album-add" for="album-input" title="添加照片">
+            <input id="album-input" type="file" accept="image/*" multiple hidden />
+            <span aria-hidden="true">＋</span>
+          </label>
+        </div>
+        <p class="album-tip">支持 JPG / PNG / WEBP · 只存在本机浏览器</p>
+      </section>
+
+      <div class="photo-viewer" id="photo-viewer" hidden>
+        <button class="photo-close" id="photo-close" type="button" aria-label="关闭">×</button>
+        <img id="photo-img" alt="" />
+      </div>
+      <canvas id="photo-return-canvas" aria-hidden="true" hidden></canvas>
+
+      <div class="gesture-dock" id="gesture-dock" hidden>
+        <video id="gesture-video" playsinline muted></video>
+        <canvas id="gesture-canvas" width="320" height="240"></canvas>
+        <span class="gesture-state" id="gesture-state">手势引擎加载中…</span>
+        <button class="gesture-close" id="gesture-close" type="button" aria-label="收起手势画面" title="收起画面，手势照常识别">×</button>
+        <button class="gesture-restore" id="gesture-restore" type="button" aria-label="展开手势画面">手势识别中 · 展开画面</button>
+      </div>
+
+      <div class="interaction-hint" id="interaction-hint" data-at="8.4" aria-hidden="true">
+        <span class="hint-wide">拖动旋转<i>·</i>滚轮缩放<i>·</i>按住不动让星光扩散</span>
+        <span class="hint-narrow">拖动旋转<i>·</i>双指缩放<i>·</i>长按让星光扩散</span>
+      </div>
+
+      <audio id="soundtrack" preload="auto" playsinline webkit-playsinline loop src="{{AUDIO}}"></audio>
+      <audio id="greeting-audio" preload="auto" playsinline webkit-playsinline src="{{GREETING}}"></audio>
+
+      <h1 class="letter-slot" lang="en"><span class="sr-only">Merry Christmas</span></h1>
+      <h1 class="name-slot" id="name-slot" hidden aria-live="polite"><span class="sr-only"></span></h1>
+    </main>
+
+{{SCRIPTS}}
+  </body>
+</html>
