@@ -64,6 +64,34 @@ button { font: inherit; cursor: pointer; }
 /* 音乐被浏览器按住没声时，右上角这颗按钮轻轻呼吸，提示可以点亮 */
 .text-button.is-calling { color: #f0d6a2; animation: music-calling 2.6s ease-in-out infinite; }
 @keyframes music-calling { 0%, 100% { opacity: .68; } 50% { opacity: 1; } }
+.topline[hidden] { display: none; }
+/* 控制栏收起后只留一枚胶囊，观感向底部「拖动旋转」提示看齐 */
+.topline-expand {
+  position: absolute;
+  z-index: 4;
+  top: calc(clamp(22px, 3vw, 45px) + 2px);
+  right: clamp(26px, 3.2vw, 70px);
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 13px;
+  border: 1px solid rgba(174, 194, 169, .16);
+  border-radius: 999px;
+  background: rgba(6, 14, 11, .5);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: rgba(216, 229, 212, .62);
+  font-family: "Avenir Next", "PingFang SC", sans-serif;
+  font-size: 11px;
+  letter-spacing: .18em;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: .42;
+  transition: opacity 220ms var(--ease-out), color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+}
+.topline-expand[hidden] { display: none; }
+.topline-expand:hover,
+.topline-expand:focus-visible { opacity: .94; color: #f2fbf5; border-color: rgba(198, 232, 214, .5); }
 
 .music-toast {
   position: absolute;
@@ -306,13 +334,6 @@ button:focus-visible { outline: 2px solid #d6e8cf; outline-offset: 5px; }
   position: static; padding: 12px 34px 6px 13px; background: none;
   line-height: 1.7; font-size: 11px; white-space: pre-line;
 }
-.gesture-open {
-  display: block; width: 100%; margin: 0; padding: 6px 13px 11px;
-  border: 0; background: none; text-align: left; cursor: pointer;
-  color: #cfe2d6; font-family: "Avenir Next", "PingFang SC", sans-serif;
-  font-size: 11px; letter-spacing: .04em; text-decoration: underline; text-underline-offset: 3px;
-}
-.gesture-open[hidden] { display: none; }
 .gesture-dock video, .gesture-dock canvas {
   position: absolute; inset: 0; width: 100%; height: 100%;
 }
@@ -545,7 +566,14 @@ button:focus-visible { outline: 2px solid #d6e8cf; outline-offset: 5px; }
   .topline {
     gap: clamp(4px, 1.2vw, 6px);
     padding: clamp(18px, 3vw, 45px) clamp(10px, 2.8vw, 16px);
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .topline-expand {
+    top: clamp(18px, 3vw, 45px);
+    right: clamp(10px, 2.8vw, 16px);
+    font-size: 10px;
+    letter-spacing: .06em;
   }
   .text-button {
     font-size: clamp(10px, 1.65vw, 11px);

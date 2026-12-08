@@ -34,7 +34,11 @@ import {
   getLetterConvergenceName,
   letterFingerprint,
 } from './letter-defaults';
-import { deleteLocalPhotos, loadDraftPhotos } from './local-album';
+import {
+  adoptOrphanPhotos,
+  deleteLocalPhotos,
+  loadDraftPhotos,
+} from './local-album';
 import { generateShareKey, isValidShareKey } from './share-crypto';
 import { decryptShareLetter, decryptSharePhotos } from './share-decrypt';
 import { buildShareUrl, parseShareKey } from './share-link';
@@ -131,6 +135,8 @@ const ExperiencePage = () => {
     loadDraftState(),
   );
   const [iframeReady, setIframeReady] = useState(false);
+  const [albumAdopted, setAlbumAdopted] = useState(false);
+  const [frameReadySeq, setFrameReadySeq] = useState(0);
   const [albumPhotos, setAlbumPhotos] = useState<AlbumPhoto[]>([]);
   const [composerOpen, setComposerOpen] = useState(false);
   const [letterReturnToShare, setLetterReturnToShare] = useState(false);
@@ -280,12 +286,18 @@ const ExperiencePage = () => {
       setAlbumPhotos(photos);
       if (!activeDraftId) return;
       const ids = photos.map(photo => photo.id);
-      setDraftState(prev =>
-        updateDraft(prev, activeDraftId, draft => ({
+      setDraftState(prev => {
+        const current = prev.drafts.find(draft => draft.id === activeDraftId);
+        if (!current) return prev;
+        const unchanged =
+          current.photoIds.length === ids.length &&
+          current.photoIds.every((id, index) => id === ids[index]);
+        if (unchanged) return prev;
+        return updateDraft(prev, activeDraftId, draft => ({
           ...draft,
           photoIds: ids,
-        })),
-      );
+        }));
+      });
     },
     [activeDraftId],
   );
@@ -302,6 +314,7 @@ const ExperiencePage = () => {
       }
       if (data.type === 'noel:album-ready') {
         setIframeReady(true);
+        setFrameReadySeq(seq => seq + 1);
         if (Array.isArray(data.photos)) {
           applyAlbumPhotos(data.photos, data.draftId);
         }
@@ -333,11 +346,53 @@ const ExperiencePage = () => {
     return () => window.removeEventListener('message', onMessage);
   }, [applyAlbumPhotos, isShareView, navigate]);
 
+  const hasLegacyDraft = useMemo(
+    () => draftState.drafts.some(draft => draft.id === LEGACY_DRAFT_ID),
+    [draftState.drafts],
+  );
+
   useEffect(() => {
-    if (isShareView || !iframeReady || !activeDraftId) return;
+    let cancelled = false;
+    let timer = 0;
+    const fallback = new Promise<void>(resolve => {
+      timer = window.setTimeout(resolve, 1500);
+    });
+    void Promise.race([
+      adoptOrphanPhotos(hasLegacyDraft ? LEGACY_DRAFT_ID : '').catch(
+        () => undefined,
+      ),
+      fallback,
+    ]).then(() => {
+      window.clearTimeout(timer);
+      if (!cancelled) setAlbumAdopted(true);
+    });
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [hasLegacyDraft]);
+
+  useEffect(() => {
+    if (isShareView || !iframeReady || !activeDraftId || !albumAdopted) return;
+    let cancelled = false;
     setAlbumPhotos([]);
+    void loadDraftPhotos(activeDraftId)
+      .then(photos => {
+        if (!cancelled) setAlbumPhotos(photos);
+      })
+      .catch(() => undefined);
     postToFrame({ type: 'noel:set-draft', draftId: activeDraftId });
-  }, [activeDraftId, iframeReady, isShareView, postToFrame]);
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeDraftId,
+    albumAdopted,
+    iframeReady,
+    frameReadySeq,
+    isShareView,
+    postToFrame,
+  ]);
 
   useEffect(() => {
     if (!isShareView || !iframeReady) return;
@@ -752,13 +807,15 @@ const ExperiencePage = () => {
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#04100c]">
-      <iframe
-        ref={iframeRef}
-        title="冬日来信 · 极光圣诞树"
-        srcDoc={experienceDoc}
-        className="h-full w-full border-0"
-        allow="camera; microphone; autoplay; fullscreen"
-      />
+      {albumAdopted ? (
+        <iframe
+          ref={iframeRef}
+          title="冬日来信 · 极光圣诞树"
+          srcDoc={experienceDoc}
+          className="h-full w-full border-0"
+          allow="camera; microphone; autoplay; fullscreen"
+        />
+      ) : null}
 
       {overlayStatus ? (
         <ShareStatusOverlay

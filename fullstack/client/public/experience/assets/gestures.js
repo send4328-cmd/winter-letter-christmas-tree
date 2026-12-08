@@ -1,7 +1,7 @@
 
 // 手势识别：MediaPipe Hands。张开手掌 / 捏合 → 星尘扩散；手掌左右移动 → 场景旋转。
 // 引擎只在第一次点「手势」时下载，不用就不下载。素材走国内可直连的 npmmirror，
-// 失败再退到 jsDelivr；两路都不通时给一张可直接开新窗口的提示卡。
+// 失败再退到 jsDelivr；两路都不通时给一张提示卡。
 function initGestures(toggle, dock, video, overlay, stateLabel) {
   const SOURCES = [
     'https://registry.npmmirror.com/@mediapipe/hands/0.4.1675469240/files/',
@@ -26,14 +26,6 @@ function initGestures(toggle, dock, video, overlay, stateLabel) {
   let answered = false;
   let errorTimer = 0;
 
-  const openTab = document.createElement('button');
-  openTab.type = 'button';
-  openTab.className = 'gesture-open';
-  openTab.textContent = '在新窗口打开';
-  openTab.hidden = true;
-  openTab.addEventListener('click', () => window.open(window.location.href, '_blank', 'noopener'));
-  dock.appendChild(openTab);
-
   // 收起 / 展开画面：只隐藏摄像头画面，识别与手势交互照常进行。
   const closeBtn = dock.querySelector('.gesture-close');
   const restoreBtn = dock.querySelector('.gesture-restore');
@@ -46,9 +38,8 @@ function initGestures(toggle, dock, video, overlay, stateLabel) {
     minimize(true);
   });
   restoreBtn?.addEventListener('click', () => minimize(false));
-  dock.addEventListener('click', event => {
+  dock.addEventListener('click', () => {
     if (!dock.classList.contains('is-error')) return;
-    if (event.target === openTab || openTab.contains(event.target)) return;
     dismissError();
   });
 
@@ -70,7 +61,6 @@ function initGestures(toggle, dock, video, overlay, stateLabel) {
     dock.classList.add('is-error');
     closeBtn?.setAttribute('title', '关闭提示');
     closeBtn?.setAttribute('aria-label', '关闭提示');
-    openTab.hidden = false;
     clearTimeout(errorTimer);
     errorTimer = setTimeout(dismissError, 4800);
   }
@@ -189,12 +179,11 @@ function initGestures(toggle, dock, video, overlay, stateLabel) {
     dock.classList.remove('is-error', 'is-dismissing');
     closeBtn?.setAttribute('title', '收起画面，手势照常识别');
     closeBtn?.setAttribute('aria-label', '收起画面');
-    openTab.hidden = true;
     say('手势引擎加载中…');
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         teardown(true);
-        fail('摄像头没打开\n请允许摄像头权限，或在系统浏览器中打开本页');
+        fail('摄像头没打开\n请允许摄像头权限后重试');
         return;
       }
       say('请求摄像头…');
@@ -231,7 +220,7 @@ function initGestures(toggle, dock, video, overlay, stateLabel) {
       const name = (error && error.name) || '';
       teardown(true);
       if (/NotAllowed|NotFound|NotReadable|Permission|Security/i.test(name)) {
-        fail('摄像头没打开\n请允许摄像头权限，或在系统浏览器中打开本页');
+        fail('摄像头没打开\n请允许摄像头权限后重试');
       } else {
         fail('手势引擎没能启动\n检查网络后点右上角重试');
       }
@@ -251,10 +240,10 @@ function initGestures(toggle, dock, video, overlay, stateLabel) {
     reset();
     dock.hidden = !keepDock;
     if (!keepDock) {
-      openTab.hidden = true;
       dock.classList.remove('is-error');
     }
     toggle.setAttribute('aria-pressed', 'false');
+    toggle.textContent = '手势';
   }
 
   const stop = () => teardown(false);
@@ -268,6 +257,7 @@ function initGestures(toggle, dock, video, overlay, stateLabel) {
     dock.hidden = false;
     dock.classList.remove('is-min');
     toggle.setAttribute('aria-pressed', 'true');
+    toggle.textContent = '关闭手势';
     start().finally(() => { loading = false; });
   });
 

@@ -20,7 +20,7 @@
       </div>
       <div class="vignette" aria-hidden="true"></div>
 
-      <div class="topline">
+      <div class="topline" id="topline">
         <button id="share-toggle" class="text-button" type="button">分享</button>
         <button id="write-letter" class="text-button" type="button">写封信</button>
         <button id="album-toggle" class="text-button" type="button" aria-expanded="false" aria-controls="album-panel">相册</button>
@@ -30,7 +30,9 @@
         <button id="music-toggle" class="text-button" type="button" aria-controls="soundtrack" title="Ikson · Christmas">开启音乐</button>
         <button id="replay" class="text-button" type="button">重播动画</button>
         <button id="write-own" class="text-button" type="button">写一封自己的</button>
+        <button id="topline-collapse" class="text-button" type="button" aria-controls="topline" aria-expanded="true">收起</button>
       </div>
+      <button id="topline-expand" class="topline-expand" type="button" aria-controls="topline" aria-expanded="false" hidden>展开</button>
 
       <form class="name-card" id="name-card" autocomplete="off">
         <p class="name-q">我想把这份极光，送给此刻的你</p>
@@ -98,6 +100,7 @@
     <script src="./assets/beat-env.js"></script>
     <script src="./assets/fireworks.js"></script>
     <script src="./assets/full-tree.js"></script>
+    <script src="./assets/topline.js"></script>
     <script src="./assets/start.js"></script>
     <script src="./assets/bridge.js"></script>
   </body>

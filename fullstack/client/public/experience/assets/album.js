@@ -49,7 +49,7 @@
             const cursor = cursorEvent.target.result;
             if (!cursor) return;
             const record = cursor.value;
-            if (!record.draftId) {
+            if (!record.draftId && activeDraftId && activeDraftId !== 'default') {
               record.draftId = activeDraftId;
               cursor.update(record);
             }

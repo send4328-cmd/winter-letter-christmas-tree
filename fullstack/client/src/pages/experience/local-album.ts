@@ -68,6 +68,31 @@ export async function loadDraftPhotos(
   }
 }
 
+export async function adoptOrphanPhotos(draftId: string): Promise<void> {
+  if (!draftId) return;
+  const db = await openDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      const store = tx.objectStore(STORE);
+      const request = store.openCursor();
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        const record = cursor.value as AlbumRecord;
+        if (!record.draftId || record.draftId === 'default') {
+          cursor.update({ ...record, draftId });
+        }
+        cursor.continue();
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export async function deleteLocalPhotos(ids: string[]): Promise<void> {
   if (!ids.length) return;
   const db = await openDb();
