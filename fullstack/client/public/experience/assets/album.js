@@ -3,7 +3,9 @@
 (function initAlbum() {
   'use strict';
   const DB_NAME = 'noel-album';
+  const DB_VERSION = 2;
   const STORE = 'photos';
+  const DRAFT_INDEX = 'draftId';
   const MAX_SIDE = 1400;
   const MAX_PHOTOS = 10;
   const MAX_BYTES = 15 * 1024 * 1024;
@@ -13,6 +15,8 @@
   let loaded = false;
   let remoteMode = false;
   let noteTimer = 0;
+  let loadToken = 0;
+  let activeDraftId = String(window.__NOEL_ACTIVE_DRAFT_ID__ || 'default');
 
   const toggle = document.querySelector('#album-toggle');
   const panel = document.querySelector('#album-panel');
@@ -28,26 +32,57 @@
 
   function openDB() {
     return new Promise((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = event => {
+        const db = request.result;
+        let store;
+        if (!db.objectStoreNames.contains(STORE)) {
+          store = db.createObjectStore(STORE, { keyPath: 'id' });
+        } else {
+          store = request.transaction.objectStore(STORE);
+        }
+        if (!store.indexNames.contains(DRAFT_INDEX)) {
+          store.createIndex(DRAFT_INDEX, 'draftId', { unique: false });
+        }
+        if ((event.oldVersion || 0) < 2) {
+          store.openCursor().onsuccess = cursorEvent => {
+            const cursor = cursorEvent.target.result;
+            if (!cursor) return;
+            const record = cursor.value;
+            if (!record.draftId) {
+              record.draftId = activeDraftId;
+              cursor.update(record);
+            }
+            cursor.continue();
+          };
+        }
+      };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
   }
-  async function readAll() {
+  async function readDraft(draftId) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, 'readonly');
-      const req = tx.objectStore(STORE).getAll();
-      req.onsuccess = () => { db.close(); resolve(req.result || []); };
-      req.onerror = () => { db.close(); reject(req.error); };
+      const store = tx.objectStore(STORE);
+      const finish = records => { db.close(); resolve(records || []); };
+      if (store.indexNames.contains(DRAFT_INDEX)) {
+        const req = store.index(DRAFT_INDEX).getAll(draftId);
+        req.onsuccess = () => finish(req.result);
+        req.onerror = () => { db.close(); reject(req.error); };
+      } else {
+        const req = store.getAll();
+        req.onsuccess = () => finish((req.result || []).filter(record => record.draftId === draftId));
+        req.onerror = () => { db.close(); reject(req.error); };
+      }
     });
   }
   async function saveOne(record) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put(record);
+      tx.objectStore(STORE).put({ ...record, draftId: activeDraftId });
       tx.oncomplete = () => { db.close(); resolve(); };
       tx.onerror = () => { db.close(); reject(tx.error); };
     });
@@ -72,7 +107,9 @@
 
   function emitChange() {
     try {
-      window.dispatchEvent(new CustomEvent('noel:album-change', { detail: { photos: photos.slice() } }));
+      window.dispatchEvent(new CustomEvent('noel:album-change', {
+        detail: { photos: photos.slice(), draftId: activeDraftId }
+      }));
     } catch (error) { /* 忽略 */ }
   }
 
@@ -121,7 +158,8 @@
             id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
             url: shrunk.url,
             width: shrunk.width,
-            height: shrunk.height
+            height: shrunk.height,
+            draftId: activeDraftId
           });
         } catch (error) {
           console.warn('照片压缩失败', error);
@@ -171,6 +209,48 @@
     photos = photos.filter(photo => photo.id !== id);
     notify();
     removeOne(id).catch(error => console.warn('相册删除失败', error));
+  }
+
+  async function loadDraft(draftId) {
+    const token = ++loadToken;
+    try {
+      const records = await readDraft(draftId);
+      if (token !== loadToken || remoteMode || draftId !== activeDraftId) return;
+      photos = records
+        .sort((a, b) => String(a.id).localeCompare(String(b.id)))
+        .slice(0, MAX_PHOTOS);
+      renderGrid();
+      if (!loaded) markReady();
+      else notify();
+    } catch (error) {
+      console.warn('相册读取失败', error);
+      if (token === loadToken && !loaded) markReady();
+    }
+  }
+
+  function setDraftId(nextDraftId) {
+    const value = String(nextDraftId || '');
+    if (remoteMode || !value || value === activeDraftId) return;
+    activeDraftId = value;
+    photos = [];
+    renderGrid();
+    loadDraft(activeDraftId);
+  }
+
+  function removeMany(ids) {
+    if (remoteMode) return;
+    const targets = Array.isArray(ids) ? ids.map(String) : [];
+    if (!targets.length) return;
+    const targetSet = new Set(targets);
+    photos = photos.filter(photo => !targetSet.has(String(photo.id)));
+    notify();
+    openDB().then(db => {
+      const tx = db.transaction(STORE, 'readwrite');
+      const store = tx.objectStore(STORE);
+      for (const id of targets) store.delete(id);
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => db.close();
+    }).catch(error => console.warn('相册删除失败', error));
   }
 
   function setRemotePhotos(list) {
@@ -310,10 +390,13 @@
     count: () => photos.length,
     max: () => MAX_PHOTOS,
     isRemote: () => remoteMode,
+    draftId: () => activeDraftId,
     subscribe(fn) { listeners.push(fn); if (loaded) fn(photos.slice()); },
     whenReady(fn) { if (loaded) fn(photos.slice()); else readyWaiters.push(fn); },
     addFiles,
     remove: removePhoto,
+    removeMany,
+    setDraftId,
     setRemotePhotos,
     openViewer,
     closeViewer
@@ -323,12 +406,5 @@
   mountUI();
   notify();
   listeners.push(renderGrid);
-  readAll().then(records => {
-    records.sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    if (!remoteMode) photos = records.slice(0, MAX_PHOTOS);
-    renderGrid();
-    markReady();
-  }).catch(() => {
-    markReady();
-  });
+  loadDraft(activeDraftId);
 })();

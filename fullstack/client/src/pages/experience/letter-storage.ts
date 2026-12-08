@@ -2,31 +2,42 @@ import type { LetterContent } from '@shared/api.interface';
 
 import { isLetterContent } from './letter-defaults';
 
-const LETTER_DRAFT_KEY = 'noel-letter-draft-v1';
+const LETTER_DRAFTS_KEY = 'noel-letter-drafts-v1';
+const LEGACY_LETTER_DRAFT_KEY = 'noel-letter-draft-v1';
 
-export function loadLetterDraft(): LetterContent | null {
+export function loadLetterDrafts(): Record<string, LetterContent> {
   try {
-    const raw = window.localStorage.getItem(LETTER_DRAFT_KEY);
-    if (!raw) return null;
+    const raw = window.localStorage.getItem(LETTER_DRAFTS_KEY);
+    if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
-    return isLetterContent(parsed) ? parsed : null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const drafts: Record<string, LetterContent> = {};
+    for (const [draftId, value] of Object.entries(parsed)) {
+      if (draftId && isLetterContent(value)) drafts[draftId] = value;
+    }
+    return drafts;
   } catch {
-    return null;
+    return {};
   }
 }
 
-export function saveLetterDraft(letter: LetterContent): void {
+export function saveLetterDrafts(
+  drafts: Record<string, LetterContent>,
+): void {
   try {
-    window.localStorage.setItem(LETTER_DRAFT_KEY, JSON.stringify(letter));
+    window.localStorage.setItem(LETTER_DRAFTS_KEY, JSON.stringify(drafts));
   } catch {
     // 本地草稿写入失败不影响本次使用
   }
 }
 
-export function clearLetterDraft(): void {
+export function readLegacyLetterDraft(): LetterContent | null {
   try {
-    window.localStorage.removeItem(LETTER_DRAFT_KEY);
+    const raw = window.localStorage.getItem(LEGACY_LETTER_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return isLetterContent(parsed) ? parsed : null;
   } catch {
-    // 忽略
+    return null;
   }
 }

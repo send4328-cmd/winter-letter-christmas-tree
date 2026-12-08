@@ -192,7 +192,6 @@ export class SharesService {
   ): Promise<ShareActiveDetail> {
     const normalized = this.normalizeCode(code);
     const photos = this.normalizePhotos(dto.photos);
-    const letterProvided = dto.letter !== undefined;
     const letter = dto.letter ? this.normalizeLetter(dto.letter) : null;
 
     const [row] = await this.db
@@ -222,9 +221,7 @@ export class SharesService {
       throw new ForbiddenException('无权修改这条分享');
     }
 
-    const hasResultingLetter = letterProvided
-      ? Boolean(letter)
-      : Boolean(row.letterUrl);
+    const hasResultingLetter = Boolean(letter);
     if (!photos.length && !hasResultingLetter) {
       throw new BadRequestException(SHARE_EMPTY_CONTENT_MESSAGE);
     }
@@ -247,12 +244,10 @@ export class SharesService {
         .map(item => item.filePath || item.photoUrl)
         .filter(value => Boolean(value) && !keep.has(value));
 
-      if (letterProvided) {
-        const oldLetterPath = row.letterFilePath || row.letterUrl;
-        const nextLetterPath = letter?.filePath || letter?.url;
-        if (oldLetterPath && oldLetterPath !== nextLetterPath) {
-          stale.push(oldLetterPath);
-        }
+      const oldLetterPath = row.letterFilePath || row.letterUrl;
+      const nextLetterPath = letter?.filePath || letter?.url;
+      if (oldLetterPath && oldLetterPath !== nextLetterPath) {
+        stale.push(oldLetterPath);
       }
 
       await tx.delete(sharePhoto).where(eq(sharePhoto.shareId, row.id));
@@ -273,13 +268,9 @@ export class SharesService {
         .update(share)
         .set({
           updatedAt: new Date(),
-          ...(letterProvided
-            ? {
-                letterUrl: letter?.url ?? null,
-                letterBucketId: letter?.bucketId ?? null,
-                letterFilePath: letter?.filePath ?? null,
-              }
-            : {}),
+          letterUrl: letter?.url ?? null,
+          letterBucketId: letter?.bucketId ?? null,
+          letterFilePath: letter?.filePath ?? null,
         })
         .where(eq(share.id, row.id));
 
@@ -289,14 +280,13 @@ export class SharesService {
     await this.removeFiles(removedPaths, false);
 
     const updated = await this.listPhotos([row.id]);
-    const nextLetterUrl = letterProvided ? letter?.url : row.letterUrl;
     return {
       state: 'active',
       code: row.code,
       expiresAt: row.expiresAt.toISOString(),
       encrypted: true,
       photos: updated.map(photo => ({ id: photo.id, url: photo.url })),
-      letter: nextLetterUrl ? { url: nextLetterUrl } : undefined,
+      letter: letter ? { url: letter.url } : undefined,
     };
   }
 

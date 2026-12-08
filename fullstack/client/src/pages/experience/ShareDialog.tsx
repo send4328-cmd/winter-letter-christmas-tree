@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Copy, ExternalLink, Trash2 } from 'lucide-react';
+import { Copy, ExternalLink, Settings2, Trash2 } from 'lucide-react';
 
 import {
   AlertDialog,
@@ -28,7 +28,7 @@ import {
 } from '@shared/api.interface';
 import PhotoStrip from './PhotoStrip';
 import { formatExpiry } from './share-storage';
-import type { AlbumPhoto, StoredShare } from './types';
+import type { AlbumPhoto, DraftKind, DraftShare } from './types';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 interface ShareDialogProps {
@@ -36,8 +36,12 @@ interface ShareDialogProps {
   onOpenChange: (open: boolean) => void;
   photos: AlbumPhoto[];
   letter: LetterContent | null;
-  shareRecord: StoredShare | null;
+  shareRecord: DraftShare | null;
   shareUrl: string;
+  draftKind: DraftKind;
+  canChangeKind: boolean;
+  onKindChange: (kind: DraftKind) => void;
+  onOpenManager: () => void;
   busy: boolean;
   message: string;
   hasPendingChanges: boolean;
@@ -57,6 +61,10 @@ const ShareDialog = ({
   letter,
   shareRecord,
   shareUrl,
+  draftKind,
+  canChangeKind,
+  onKindChange,
+  onOpenManager,
   busy,
   message,
   hasPendingChanges,
@@ -84,7 +92,9 @@ const ShareDialog = ({
 
   const canPublish = photos.length > 0 || Boolean(letter);
   const hasExistingLetter =
-    Boolean(letter) || Boolean(shareRecord?.letterFingerprint);
+    Boolean(letter) ||
+    Boolean(shareRecord?.letterFingerprint) ||
+    Boolean(shareRecord?.hasLetter);
 
   useEffect(() => {
     if (hasExistingLetter) setInviteOpen(false);
@@ -141,6 +151,63 @@ const ShareDialog = ({
           暂时不写
         </Button>
       </div>
+    </div>
+  ) : null;
+
+  const modeRow = (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#f0d6a0]/12 pt-3">
+      <div className="min-w-0">
+        <p className="text-[10px] tracking-[0.2em] text-[#f0d6a0]/45">
+          当前分享模式
+        </p>
+        <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#f7e6c4]/78">
+          {draftKind === 'exclusive'
+            ? '专属分享 · 一位朋友'
+            : '通用分享 · 一条链接发给所有人'}
+        </p>
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={onOpenManager}
+        className="h-8 shrink-0 rounded-full px-2.5 text-[11px] text-[#f0d6a0]/72 hover:bg-[#f0d6a0]/8 hover:text-[#f7e6c4]"
+      >
+        <Settings2 className="mr-1 size-3.5" />
+        分享管理
+      </Button>
+    </div>
+  );
+
+  const kindSwitch = canChangeKind ? (
+    <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="选择分享类型">
+      <Button
+        type="button"
+        role="radio"
+        aria-checked={draftKind === 'exclusive'}
+        variant={draftKind === 'exclusive' ? 'default' : 'outline'}
+        onClick={() => onKindChange('exclusive')}
+        className={
+          draftKind === 'exclusive'
+            ? 'h-8 rounded-lg bg-[#f0d6a0] text-[11px] text-[#06130f] hover:bg-[#f6e0b4]'
+            : 'h-8 rounded-lg border-[#f0d6a0]/22 bg-transparent text-[11px] text-[#f5ead4]/70 hover:bg-[#f0d6a0]/8'
+        }
+      >
+        专属
+      </Button>
+      <Button
+        type="button"
+        role="radio"
+        aria-checked={draftKind === 'universal'}
+        variant={draftKind === 'universal' ? 'default' : 'outline'}
+        onClick={() => onKindChange('universal')}
+        className={
+          draftKind === 'universal'
+            ? 'h-8 rounded-lg bg-[#f0d6a0] text-[11px] text-[#06130f] hover:bg-[#f6e0b4]'
+            : 'h-8 rounded-lg border-[#f0d6a0]/22 bg-transparent text-[11px] text-[#f5ead4]/70 hover:bg-[#f0d6a0]/8'
+        }
+      >
+        通用
+      </Button>
     </div>
   ) : null;
 
@@ -211,6 +278,8 @@ const ShareDialog = ({
 
           {shareDeleted ? (
             <div className="space-y-2.5">
+              {kindSwitch}
+              {modeRow}
               <div className="flex items-center justify-between text-[11px] tracking-[0.16em] text-[#f0d6a0]/62">
                 <span>分享链接</span>
                 <span className="text-[#f0b5a0]/72">已删除</span>
@@ -307,8 +376,11 @@ const ShareDialog = ({
             </p>
           ) : null}
 
+
           {!shareDeleted ? (
             <>
+              {kindSwitch}
+              {modeRow}
               <div className="flex flex-col gap-2.5">
                 <Button
                   type="button"

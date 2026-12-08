@@ -1,3 +1,5 @@
+import type { LetterContent } from '@shared/api.interface';
+
 export interface AlbumPhoto {
   id: string;
   url: string;
@@ -5,16 +7,36 @@ export interface AlbumPhoto {
   height: number;
 }
 
-import type { LetterContent } from '@shared/api.interface';
+export type DraftKind = 'exclusive' | 'universal';
+export type DraftStatus = 'draft' | 'active' | 'expired' | 'revoked';
 
-export interface StoredShare {
+export interface DraftShare {
   code: string;
   editToken: string;
-  expiresAt: string;
   key: string;
-  syncedIds: string[];
+  createdAt: string;
+  expiresAt: string;
+  photoCount: number;
+  hasLetter: boolean;
   letterFingerprint?: string;
-  letterRemoved?: boolean;
+  syncedIds?: string[];
+}
+
+export interface Draft {
+  id: string;
+  kind: DraftKind;
+  note: string;
+  letter: LetterContent | null;
+  photoIds: string[];
+  share: DraftShare | null;
+  status: DraftStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DraftState {
+  activeId: string;
+  drafts: Draft[];
 }
 
 export interface UploadedPhoto {

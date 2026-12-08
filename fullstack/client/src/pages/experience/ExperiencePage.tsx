@@ -19,36 +19,50 @@ import {
 import LetterComposer from './LetterComposer';
 import LetterExperience from './LetterExperience';
 import ShareDialog from './ShareDialog';
+import ShareManagerDialog from './ShareManagerDialog';
 import ShareStatusOverlay from './ShareStatusOverlay';
+import {
+  LEGACY_DRAFT_ID,
+  changeDraftKind,
+  createDraft,
+  getActiveDraft,
+  loadDraftState,
+  saveDraftState,
+  updateDraft,
+} from './draft-storage';
 import {
   getLetterConvergenceName,
   letterFingerprint,
 } from './letter-defaults';
-import {
-  clearLetterDraft,
-  loadLetterDraft,
-  saveLetterDraft,
-} from './letter-storage';
+import { deleteLocalPhotos, loadDraftPhotos } from './local-album';
 import { generateShareKey, isValidShareKey } from './share-crypto';
 import { decryptShareLetter, decryptSharePhotos } from './share-decrypt';
 import { buildShareUrl, parseShareKey } from './share-link';
 import {
-  clearStoredShare,
-  clearUploadCache,
-  loadStoredShare,
   loadUploadCache,
   pruneUploadCache,
-  saveStoredShare,
+  removeUploadedPhotos,
   saveUploadedPhoto,
 } from './share-storage';
 import { uploadAlbumPhoto, uploadShareLetter } from './share-upload';
-import type { AlbumPhoto, ShareViewState, StoredShare } from './types';
+import type {
+  AlbumPhoto,
+  Draft,
+  DraftKind,
+  DraftShare,
+  DraftState,
+  ShareViewState,
+} from './types';
 import experienceHtml from './experience.html?raw';
 
 const CLIENT_BASE_PATH = process.env.CLIENT_BASE_PATH || '/';
 const EXPERIENCE_BASE = `${CLIENT_BASE_PATH.replace(/\/?$/, '/')}experience/`;
 
-function buildExperienceDoc(mode: 'local' | 'share'): string {
+function buildExperienceDoc(
+  mode: 'local' | 'share',
+  activeDraftId: string,
+  legacyDraftId: string,
+): string {
   const withBase = experienceHtml
     .replace(
       '<html lang="zh-CN" data-mode="local">',
@@ -56,7 +70,7 @@ function buildExperienceDoc(mode: 'local' | 'share'): string {
     )
     .replace(
       '<head>',
-      `<head>\n    <base href="${EXPERIENCE_BASE}" />\n    <script>window.__NOEL_MODE__ = '${mode}';</script>`,
+      `<head>\n    <base href="${EXPERIENCE_BASE}" />\n    <script>window.__NOEL_MODE__ = ${JSON.stringify(mode)}; window.__NOEL_ACTIVE_DRAFT_ID__ = ${JSON.stringify(activeDraftId)}; window.__NOEL_LEGACY_DRAFT_ID__ = ${JSON.stringify(legacyDraftId)};</script>`,
     );
   return withBase;
 }
@@ -66,6 +80,12 @@ interface FrameMessage {
   photos?: AlbumPhoto[];
   hasLetter?: boolean;
   name?: string;
+  draftId?: string;
+}
+
+interface ShareActionResult {
+  ok: boolean;
+  message?: string;
 }
 
 async function collectShareInputs(
@@ -92,6 +112,10 @@ async function collectShareInputs(
   return inputs;
 }
 
+function errorStatus(error: unknown): number | undefined {
+  return (error as { response?: { status?: number } }).response?.status;
+}
+
 const ExperiencePage = () => {
   const { code } = useParams<{ code?: string }>();
   const location = useLocation();
@@ -103,11 +127,11 @@ const ExperiencePage = () => {
   );
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
+  const [draftState, setDraftState] = useState<DraftState>(() =>
+    loadDraftState(),
+  );
   const [iframeReady, setIframeReady] = useState(false);
   const [albumPhotos, setAlbumPhotos] = useState<AlbumPhoto[]>([]);
-  const [letter, setLetter] = useState<LetterContent | null>(() =>
-    isShareView ? null : loadLetterDraft(),
-  );
   const [composerOpen, setComposerOpen] = useState(false);
   const [letterReturnToShare, setLetterReturnToShare] = useState(false);
   const [letterAccepted, setLetterAccepted] = useState(false);
@@ -115,34 +139,47 @@ const ExperiencePage = () => {
   const [shareView, setShareView] = useState<ShareViewState>({
     status: isShareView ? 'loading' : 'idle',
   });
-  const [shareRecord, setShareRecord] = useState<StoredShare | null>(() =>
-    isShareView ? null : loadStoredShare(),
-  );
-  const [letterRemoved, setLetterRemoved] = useState(() =>
-    isShareView ? false : (loadStoredShare()?.letterRemoved ?? false),
-  );
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [managerOpen, setManagerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [shareDeleted, setShareDeleted] = useState(false);
   const [message, setMessage] = useState('');
 
-  const experienceDoc = useMemo(
-    () => buildExperienceDoc(isShareView ? 'share' : 'local'),
-    [isShareView],
-  );
+  const activeDraft = useMemo(() => getActiveDraft(draftState), [draftState]);
+  const activeDraftId = activeDraft?.id ?? '';
+  const letter = activeDraft?.letter ?? null;
+  const shareRecord = activeDraft?.share ?? null;
+  const shareRevoked = activeDraft?.status === 'revoked';
+  const shareExpired = shareRecord
+    ? new Date(shareRecord.expiresAt).getTime() <= Date.now()
+    : false;
 
   const postToFrame = useCallback((payload: unknown) => {
     iframeRef.current?.contentWindow?.postMessage(payload, '*');
   }, []);
 
   useEffect(() => {
+    saveDraftState(draftState);
+  }, [draftState]);
+
+  useEffect(() => {
     purgeExpiredShares().catch(() => undefined);
   }, []);
 
+  const initialDraftIdRef = useRef(activeDraftId);
   useEffect(() => {
-    if (!isShareView) setLetter(loadLetterDraft());
-  }, [isShareView]);
+    initialDraftIdRef.current = activeDraftId;
+  }, [activeDraftId]);
+
+  const experienceDoc = useMemo(
+    () =>
+      buildExperienceDoc(
+        isShareView ? 'share' : 'local',
+        initialDraftIdRef.current,
+        LEGACY_DRAFT_ID,
+      ),
+    [isShareView],
+  );
 
   useEffect(() => {
     if (!code) return;
@@ -213,8 +250,7 @@ const ExperiencePage = () => {
         });
       } catch (error) {
         if (!active) return;
-        const status = (error as { response?: { status?: number } }).response
-          ?.status;
+        const status = errorStatus(error);
         if (status === 404) {
           setShareView({ status: 'notfound' });
           return;
@@ -238,6 +274,22 @@ const ExperiencePage = () => {
     };
   }, [code, shareKey, reloadToken]);
 
+  const applyAlbumPhotos = useCallback(
+    (photos: AlbumPhoto[], draftId?: string) => {
+      if (draftId && activeDraftId && draftId !== activeDraftId) return;
+      setAlbumPhotos(photos);
+      if (!activeDraftId) return;
+      const ids = photos.map(photo => photo.id);
+      setDraftState(prev =>
+        updateDraft(prev, activeDraftId, draft => ({
+          ...draft,
+          photoIds: ids,
+        })),
+      );
+    },
+    [activeDraftId],
+  );
+
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
@@ -250,11 +302,15 @@ const ExperiencePage = () => {
       }
       if (data.type === 'noel:album-ready') {
         setIframeReady(true);
-        if (Array.isArray(data.photos)) setAlbumPhotos(data.photos);
+        if (Array.isArray(data.photos)) {
+          applyAlbumPhotos(data.photos, data.draftId);
+        }
         return;
       }
       if (data.type === 'noel:album-change') {
-        if (Array.isArray(data.photos)) setAlbumPhotos(data.photos);
+        if (Array.isArray(data.photos)) {
+          applyAlbumPhotos(data.photos, data.draftId);
+        }
         return;
       }
       if (data.type === 'noel:open-share' && !isShareView) {
@@ -275,7 +331,13 @@ const ExperiencePage = () => {
 
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [isShareView, navigate]);
+  }, [applyAlbumPhotos, isShareView, navigate]);
+
+  useEffect(() => {
+    if (isShareView || !iframeReady || !activeDraftId) return;
+    setAlbumPhotos([]);
+    postToFrame({ type: 'noel:set-draft', draftId: activeDraftId });
+  }, [activeDraftId, iframeReady, isShareView, postToFrame]);
 
   useEffect(() => {
     if (!isShareView || !iframeReady) return;
@@ -316,17 +378,19 @@ const ExperiencePage = () => {
     return buildShareUrl(shareRecord.code, shareRecord.key);
   }, [shareRecord]);
 
-  const syncedIds = shareRecord?.syncedIds ?? [];
-  const currentLetterFingerprint = letter
-    ? letterFingerprint(letter)
-    : letterRemoved
-      ? ''
-      : (shareRecord?.letterFingerprint ?? '');
-  const hasPendingChanges =
-    albumPhotos.some(photo => !syncedIds.includes(photo.id)) ||
-    syncedIds.some(id => !albumPhotos.some(photo => photo.id === id)) ||
-    Boolean(shareRecord) &&
-      (shareRecord?.letterFingerprint ?? '') !== currentLetterFingerprint;
+  const hasPendingChanges = useMemo(() => {
+    if (!shareRecord || shareRevoked || shareExpired) return false;
+    const syncedIds = shareRecord.syncedIds ?? [];
+    const currentFingerprint = letter ? letterFingerprint(letter) : '';
+    const nextIds = albumPhotos.map(photo => photo.id);
+    const photosChanged =
+      nextIds.some(id => !syncedIds.includes(id)) ||
+      syncedIds.some(id => !nextIds.includes(id));
+    return (
+      photosChanged ||
+      (shareRecord.letterFingerprint ?? '') !== currentFingerprint
+    );
+  }, [albumPhotos, letter, shareExpired, shareRecord, shareRevoked]);
 
   const overlayStatus = useMemo(() => {
     if (!isShareView) return null;
@@ -337,135 +401,150 @@ const ExperiencePage = () => {
     return shareView.status;
   }, [iframeReady, isShareView, shareView]);
 
-  const handlePublish = useCallback(
-    async (nextLetter?: LetterContent | null) => {
-      const activeLetter = nextLetter === undefined ? letter : nextLetter;
-      if (!albumPhotos.length && !activeLetter) {
-        setMessage(SHARE_EMPTY_CONTENT_MESSAGE);
-        return;
-      }
-      setBusy(true);
-      setMessage('');
+  const handlePublish = useCallback(async () => {
+    if (!activeDraftId) return;
+    if (!albumPhotos.length && !letter) {
+      setMessage(SHARE_EMPTY_CONTENT_MESSAGE);
+      return;
+    }
+    setBusy(true);
+    setMessage('');
 
-      try {
-        const shareKey =
-          shareRecord && isValidShareKey(shareRecord.key)
-            ? shareRecord.key
-            : await generateShareKey();
-        const inputs = await collectShareInputs(albumPhotos, shareKey);
-        const nextSyncedIds = albumPhotos.map(photo => photo.id);
-        const nextFingerprint = activeLetter
-          ? letterFingerprint(activeLetter)
-          : letterRemoved
-            ? ''
-            : (shareRecord?.letterFingerprint ?? '');
-        const previousFingerprint = shareRecord?.letterFingerprint ?? '';
-        const needLetterUpload =
-          Boolean(activeLetter) &&
-          (!shareRecord || previousFingerprint !== nextFingerprint);
-        const letterInput = activeLetter
-          ? needLetterUpload
-            ? await uploadShareLetter(activeLetter, shareKey)
-            : undefined
-          : letterRemoved && shareRecord
-            ? null
-            : undefined;
+    try {
+      let existingShare =
+        shareRecord &&
+        !shareRevoked &&
+        !shareExpired &&
+        isValidShareKey(shareRecord.key)
+          ? shareRecord
+          : null;
+      const shareKey = existingShare?.key ?? (await generateShareKey());
+      const inputs = await collectShareInputs(albumPhotos, shareKey);
+      const nextSyncedIds = albumPhotos.map(photo => photo.id);
+      const nextFingerprint = letter ? letterFingerprint(letter) : undefined;
+      const letterInput = letter
+        ? await uploadShareLetter(letter, shareKey)
+        : null;
+      let resultShare: DraftShare | null = null;
+      let updated = false;
 
-        if (shareRecord) {
-          try {
-            await updateShare(shareRecord.code, {
-              editToken: shareRecord.editToken,
-              encryptionVersion: SHARE_ENCRYPTION_VERSION,
-              photos: inputs,
-              ...(letterInput !== undefined ? { letter: letterInput } : {}),
-            });
-          } catch (error) {
-            const status = (error as { response?: { status?: number } })
-              .response?.status;
-            if (status === 410) {
-              clearStoredShare();
-              setShareRecord(null);
-              setLetterRemoved(false);
-              setMessage('原来的链接已经过期了，再点一次会生成新的链接。');
-              return;
-            }
-            throw error;
-          }
-          const next: StoredShare = {
-            ...shareRecord,
-            key: shareKey,
-            syncedIds: nextSyncedIds,
-            letterFingerprint: nextFingerprint || undefined,
-            letterRemoved: false,
-          };
-          saveStoredShare(next);
-          setShareRecord(next);
-          setLetterRemoved(false);
-          setShareDeleted(false);
-          setMessage(
-            letterRemoved
-              ? '信件已从分享中移除，链接没有变。'
-              : shareRecord.key
-                ? '分享内容已更新，链接没有变。'
-                : '分享内容已更新，新的完整链接已生成。',
-          );
-        } else {
-          const created = await createShare({
+      if (existingShare) {
+        try {
+          await updateShare(existingShare.code, {
+            editToken: existingShare.editToken,
             encryptionVersion: SHARE_ENCRYPTION_VERSION,
             photos: inputs,
-            ...(letterInput ? { letter: letterInput } : {}),
+            letter: letterInput,
           });
-          const next: StoredShare = {
-            code: created.code,
-            editToken: created.editToken,
-            expiresAt: created.expiresAt,
+          updated = true;
+          resultShare = {
+            ...existingShare,
             key: shareKey,
+            photoCount: nextSyncedIds.length,
+            hasLetter: Boolean(letter),
+            letterFingerprint: nextFingerprint,
             syncedIds: nextSyncedIds,
-            letterFingerprint: nextFingerprint || undefined,
-            letterRemoved: false,
           };
-          saveStoredShare(next);
-          setShareRecord(next);
-          setLetterRemoved(false);
-          setShareDeleted(false);
-          setMessage(
-            activeLetter
-              ? '这封信已经封好，复制链接发给 TA 吧。'
-              : '链接已生成，复制后发给朋友吧。',
-          );
+        } catch (error) {
+          if (errorStatus(error) !== 410) throw error;
+          existingShare = null;
         }
-
-        pruneUploadCache(nextSyncedIds);
-      } catch (error) {
-        const fallback =
-          error instanceof Error ? error.message : '上传失败，请稍后重试';
-        setMessage(getApiErrorMessage(error, fallback));
-      } finally {
-        setBusy(false);
       }
+
+      if (!existingShare) {
+        const created = await createShare({
+          encryptionVersion: SHARE_ENCRYPTION_VERSION,
+          photos: inputs,
+          ...(letterInput ? { letter: letterInput } : {}),
+        });
+        resultShare = {
+          code: created.code,
+          editToken: created.editToken,
+          key: shareKey,
+          createdAt: new Date().toISOString(),
+          expiresAt: created.expiresAt,
+          photoCount: nextSyncedIds.length,
+          hasLetter: Boolean(letter),
+          letterFingerprint: nextFingerprint,
+          syncedIds: nextSyncedIds,
+        };
+      }
+
+      if (!resultShare) throw new Error('分享链接生成失败');
+      setDraftState(prev =>
+        updateDraft(prev, activeDraftId, draft => ({
+          ...draft,
+          share: resultShare,
+          status: 'active',
+        })),
+      );
+      const keepIds = draftState.drafts.flatMap(draft => draft.photoIds);
+      pruneUploadCache([...keepIds, ...nextSyncedIds]);
+      setMessage(
+        updated
+          ? '分享内容已更新，链接和密钥都没有变。'
+          : letter
+            ? '这封信已经封好，复制链接发给 TA 吧。'
+            : '链接已生成，复制后发给朋友吧。',
+      );
+    } catch (error) {
+      const fallback =
+        error instanceof Error ? error.message : '上传失败，请稍后重试';
+      setMessage(getApiErrorMessage(error, fallback));
+    } finally {
+      setBusy(false);
+    }
+  }, [
+    activeDraftId,
+    albumPhotos,
+    draftState.drafts,
+    letter,
+    shareExpired,
+    shareRecord,
+    shareRevoked,
+  ]);
+
+  const revokeDraftShare = useCallback(
+    async (draftId: string): Promise<ShareActionResult> => {
+      const target = draftState.drafts.find(draft => draft.id === draftId);
+      if (!target?.share || target.status === 'revoked') return { ok: true };
+      try {
+        await deleteShare(target.share.code, {
+          editToken: target.share.editToken,
+        });
+      } catch (error) {
+        const status = errorStatus(error);
+        if (status !== 404 && status !== 410) {
+          return {
+            ok: false,
+            message: getApiErrorMessage(error, '撤销失败，请重试。'),
+          };
+        }
+      }
+      removeUploadedPhotos(target.photoIds);
+      setDraftState(prev =>
+        updateDraft(prev, draftId, draft => ({
+          ...draft,
+          status: 'revoked',
+        })),
+      );
+      return { ok: true };
     },
-    [albumPhotos, letter, letterRemoved, shareRecord],
+    [draftState.drafts],
   );
 
-  const handleDelete = useCallback(async () => {
-    if (!shareRecord) return;
+  const handleDialogDelete = useCallback(async () => {
+    if (!activeDraftId) return;
     setDeleting(true);
     setMessage('');
-    try {
-      await deleteShare(shareRecord.code, {
-        editToken: shareRecord.editToken,
-      });
-      clearStoredShare();
-      clearUploadCache();
-      setShareRecord(null);
-      setLetterRemoved(false);
-      setShareDeleted(true);
-    } catch {
-      setMessage('删除失败，请重试');
-    } finally {
-      setDeleting(false);
+    const result = await revokeDraftShare(activeDraftId);
+    setDeleting(false);
+    if (!result.ok) {
+      setMessage(result.message ?? '删除失败，请重试');
+      return;
     }
-  }, [shareRecord]);
+    setMessage('分享已删除，服务器上的照片和信已清理。重新生成会创建新链接。');
+  }, [activeDraftId, revokeDraftShare]);
 
   const handleCopy = useCallback(async () => {
     if (!shareUrl) {
@@ -502,14 +581,13 @@ const ExperiencePage = () => {
 
   const handleLetterConfirm = useCallback(
     (nextLetter: LetterContent) => {
-      saveLetterDraft(nextLetter);
-      setLetter(nextLetter);
-      setLetterRemoved(false);
-      if (shareRecord?.letterRemoved) {
-        const next: StoredShare = { ...shareRecord, letterRemoved: false };
-        saveStoredShare(next);
-        setShareRecord(next);
-      }
+      if (!activeDraftId) return;
+      setDraftState(prev =>
+        updateDraft(prev, activeDraftId, draft => ({
+          ...draft,
+          letter: nextLetter,
+        })),
+      );
       setComposerOpen(false);
       if (letterReturnToShare) {
         setLetterReturnToShare(false);
@@ -517,7 +595,7 @@ const ExperiencePage = () => {
         setMessage('信件已保存在本地，点「生成分享链接」后才会加密上传。');
       }
     },
-    [letterReturnToShare, shareRecord],
+    [activeDraftId, letterReturnToShare],
   );
 
   const handleLetterCancel = useCallback(() => {
@@ -529,18 +607,14 @@ const ExperiencePage = () => {
   }, [letterReturnToShare]);
 
   const handleLetterDelete = useCallback(() => {
-    clearLetterDraft();
-    setLetter(null);
-    setComposerOpen(false);
-    const hasRemoteLetter = Boolean(
-      shareRecord?.letterFingerprint || shareRecord?.letterRemoved,
+    if (!activeDraftId) return;
+    setDraftState(prev =>
+      updateDraft(prev, activeDraftId, draft => ({
+        ...draft,
+        letter: null,
+      })),
     );
-    setLetterRemoved(hasRemoteLetter);
-    if (shareRecord && hasRemoteLetter) {
-      const next: StoredShare = { ...shareRecord, letterRemoved: true };
-      saveStoredShare(next);
-      setShareRecord(next);
-    }
+    setComposerOpen(false);
     if (letterReturnToShare) {
       setLetterReturnToShare(false);
       setDialogOpen(true);
@@ -552,7 +626,129 @@ const ExperiencePage = () => {
             : '信件已删除；当前没有照片，暂时不能更新分享。',
       );
     }
-  }, [albumPhotos.length, letterReturnToShare, shareRecord]);
+  }, [
+    activeDraftId,
+    albumPhotos.length,
+    letterReturnToShare,
+    shareRecord,
+  ]);
+
+  const handleCreateDraft = useCallback(
+    (kind: DraftKind): ShareActionResult => {
+      const result = createDraft(draftState, kind);
+      if (result.ok === false) return { ok: false, message: result.message };
+      setDraftState(result.state);
+      setAlbumPhotos([]);
+      setMessage('');
+      return { ok: true };
+    },
+    [draftState],
+  );
+
+  const handleSwitchDraft = useCallback(
+    (draftId: string) => {
+      if (draftId === activeDraftId) return;
+      setDraftState(prev => ({ ...prev, activeId: draftId }));
+      setAlbumPhotos([]);
+      setDialogOpen(false);
+      setMessage('');
+    },
+    [activeDraftId],
+  );
+
+  const handleRenameDraft = useCallback((draftId: string, note: string) => {
+    setDraftState(prev =>
+      updateDraft(prev, draftId, draft => ({ ...draft, note })),
+    );
+  }, []);
+
+  const handleKindChange = useCallback(
+    (kind: DraftKind) => {
+      const result = changeDraftKind(draftState, activeDraftId, kind);
+      if (result.ok === false) {
+        setMessage(result.message);
+        return;
+      }
+      setDraftState(result.state);
+      setAlbumPhotos([]);
+      setMessage(
+        result.switched
+          ? '已切换到已有的通用作品。'
+          : '分享模式已更新，生成链接后按当前模式保存。',
+      );
+    },
+    [activeDraftId, draftState],
+  );
+
+  const handleDeleteDraft = useCallback(
+    async (draftId: string): Promise<ShareActionResult> => {
+      const target = draftState.drafts.find(draft => draft.id === draftId);
+      if (!target) return { ok: false, message: '作品不存在。' };
+
+      if (target.share && target.status !== 'revoked') {
+        try {
+          await deleteShare(target.share.code, {
+            editToken: target.share.editToken,
+          });
+        } catch (error) {
+          const status = errorStatus(error);
+          if (status !== 404 && status !== 410) {
+            return {
+              ok: false,
+              message: getApiErrorMessage(error, '撤销链接失败，作品未删除。'),
+            };
+          }
+        }
+      }
+
+      const remaining = draftState.drafts.filter(
+        draft => draft.id !== draftId,
+      );
+      const referenced = new Set(
+        remaining.flatMap(draft => draft.photoIds),
+      );
+      const removable = target.photoIds.filter(
+        photoId => !referenced.has(photoId),
+      );
+      if (removable.length) {
+        try {
+          await deleteLocalPhotos(removable);
+        } catch {
+          return { ok: false, message: '删除本地照片失败，请稍后重试。' };
+        }
+      }
+      removeUploadedPhotos(removable);
+      pruneUploadCache(
+        remaining.flatMap(draft => draft.photoIds),
+      );
+
+      if (draftId === activeDraftId) setAlbumPhotos([]);
+      setDraftState(prev => {
+        const others = prev.drafts.filter(draft => draft.id !== draftId);
+        if (!others.length) {
+          const empty = createDraft({ activeId: '', drafts: [] }, 'exclusive');
+          return empty.ok === false ? prev : empty.state;
+        }
+        return {
+          activeId:
+            prev.activeId === draftId ? others[0].id : prev.activeId,
+          drafts: others,
+        };
+      });
+      return { ok: true };
+    },
+    [activeDraftId, draftState.drafts],
+  );
+
+  const handleOpenManager = useCallback(() => {
+    setDialogOpen(false);
+    setManagerOpen(true);
+  }, []);
+
+  const loadDraftPhotosForManager = useCallback(
+    (draft: Draft) => loadDraftPhotos(draft.id, draft.photoIds),
+    [],
+  );
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#04100c]">
@@ -595,16 +791,20 @@ const ExperiencePage = () => {
           letter={letter}
           shareRecord={shareRecord}
           shareUrl={shareUrl}
+          draftKind={activeDraft?.kind ?? 'exclusive'}
+          canChangeKind={!shareRecord}
+          onKindChange={handleKindChange}
+          onOpenManager={handleOpenManager}
           busy={busy}
           message={message}
           hasPendingChanges={hasPendingChanges}
-          shareDeleted={shareDeleted}
+          shareDeleted={shareRevoked}
           deleting={deleting}
           onPublish={() => void handlePublish()}
           onEmptyPublish={handleEmptyPublish}
           onWriteLetter={handleWriteLetterFromShare}
           onCopy={handleCopy}
-          onDelete={handleDelete}
+          onDelete={handleDialogDelete}
         />
       ) : null}
 
@@ -614,6 +814,21 @@ const ExperiencePage = () => {
           onConfirm={handleLetterConfirm}
           onCancel={handleLetterCancel}
           onDelete={handleLetterDelete}
+        />
+      ) : null}
+
+      {!isShareView ? (
+        <ShareManagerDialog
+          open={managerOpen}
+          onOpenChange={setManagerOpen}
+          drafts={draftState.drafts}
+          activeId={activeDraftId}
+          onCreate={handleCreateDraft}
+          onSwitchDraft={handleSwitchDraft}
+          onRename={handleRenameDraft}
+          onLoadPhotos={loadDraftPhotosForManager}
+          onRevoke={revokeDraftShare}
+          onDeleteDraft={handleDeleteDraft}
         />
       ) : null}
     </div>

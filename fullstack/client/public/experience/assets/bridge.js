@@ -38,6 +38,12 @@
       document.documentElement.dataset.mode = 'share';
       window.__noelLetter?.hold?.();
     }
+    if (data.type === 'noel:set-draft') {
+      window.__noelAlbum?.setDraftId?.(String(data.draftId || ''));
+    }
+    if (data.type === 'noel:delete-photos') {
+      window.__noelAlbum?.removeMany?.(Array.isArray(data.ids) ? data.ids : []);
+    }
     if (data.type === 'noel:shared-photos') {
       mode = 'share';
       document.documentElement.dataset.mode = 'share';
@@ -57,9 +63,13 @@
     }
   });
 
-  window.addEventListener('noel:album-change', () => {
+  window.addEventListener('noel:album-change', event => {
     if (mode !== 'local') return;
-    post({ type: 'noel:album-change', photos: window.__noelAlbum?.list?.() ?? [] });
+    post({
+      type: 'noel:album-change',
+      photos: window.__noelAlbum?.list?.() ?? [],
+      draftId: window.__noelAlbum?.draftId?.() ?? event.detail?.draftId ?? ''
+    });
   });
 
   post({ type: 'noel:bridge-ready', mode });
@@ -67,7 +77,12 @@
   const album = window.__noelAlbum;
   if (album?.whenReady) {
     album.whenReady(photos => {
-      post({ type: 'noel:album-ready', mode, photos });
+      post({
+        type: 'noel:album-ready',
+        mode,
+        photos,
+        draftId: album.draftId?.() ?? ''
+      });
     });
   }
 })();
