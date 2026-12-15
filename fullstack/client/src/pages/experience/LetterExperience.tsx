@@ -86,6 +86,14 @@ const formatToday = (): string => {
 
 const PINE_NEEDLES = [0, 1, 2, 3, 4];
 
+// 卡纸四角角花：只在四个转角补一小段 L 形短线，比整圈双线更轻。
+const FRAME_CORNERS = [
+  'left-1 top-1 rounded-tl-[2px] border-l border-t',
+  'right-1 top-1 rounded-tr-[2px] border-r border-t',
+  'left-1 bottom-1 rounded-bl-[2px] border-l border-b',
+  'right-1 bottom-1 rounded-br-[2px] border-r border-b',
+];
+
 const PineSprig = ({ className }: { className?: string }) => (
   <svg
     aria-hidden="true"
@@ -177,7 +185,53 @@ const HollySprig = ({ className }: { className?: string }) => (
   </svg>
 );
 
-// 信纸角落的水印雪花：六条主臂 + 三对侧枝，只用细线，透明度压在 .07。
+// 标题行两侧的迷你冬青：墨绿叶 + 暗红果，高约 11px，只做点缀。
+const MiniHolly = ({ className }: { className?: string }) => (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 24 24"
+    fill="none"
+    className={className}
+    stroke="currentColor"
+    strokeWidth="1.05"
+    strokeLinejoin="round"
+    strokeLinecap="round"
+  >
+    <path
+      d="M12 12.2C9.4 12.6 6.4 11.2 4.6 8.4c1.9-2.3 5.1-2 6.5.4.6 1.1 1 2.2.9 3.4z"
+      fill="currentColor"
+      stroke="none"
+      opacity="0.92"
+    />
+    <path
+      d="M12 12.2c2.6.4 5.6-1 7.4-3.8-1.9-2.3-5.1-2-6.5.4-.6 1.1-1 2.2-.9 3.4z"
+      fill="currentColor"
+      stroke="none"
+      opacity="0.76"
+    />
+    <circle cx="9.8" cy="16.8" r="1.5" fill="var(--noel-wax)" stroke="none" />
+    <circle cx="13.6" cy="17.8" r="1.1" fill="var(--noel-wax)" stroke="none" opacity="0.88" />
+  </svg>
+);
+
+// 标题行右侧的迷你松枝：一根斜上的主枝配三四根短针。
+const MiniPine = ({ className }: { className?: string }) => (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 24 24"
+    fill="none"
+    className={className}
+    stroke="currentColor"
+    strokeWidth="1"
+    strokeLinecap="round"
+  >
+    <path d="M4.6 19.8C9.4 16.6 14.4 11.6 18.4 5.4" />
+    <path d="M9.2 16.2l-3.1-1.1M12.6 12.8l-2.8-1M15.8 9.4l-2.4-.9" opacity="0.9" />
+    <path d="M11.4 13.8l2.2-.4M14.6 10.4l2-.4" opacity="0.68" />
+  </svg>
+);
+
+// 信纸角落的水印雪花：六条主臂 + 三对侧枝，只用细线，透明度压在 .1 左右。
 const SnowWatermark = ({ className }: { className?: string }) => (
   <svg
     aria-hidden="true"
@@ -436,24 +490,40 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
             }}
           >
             <article className="noel-paper relative flex max-h-[min(82svh,38rem)] w-full flex-col overflow-hidden rounded-[7px]">
-              <SnowWatermark className="pointer-events-none absolute -bottom-[74px] -right-[62px] h-40 w-40 text-[var(--noel-paper-ink)] opacity-[.06]" />
-              <SnowWatermark className="pointer-events-none absolute -left-16 -top-16 h-36 w-36 text-[var(--noel-paper-ink)] opacity-[.045]" />
+              <SnowWatermark className="pointer-events-none absolute -bottom-[74px] -right-[62px] h-40 w-40 text-[var(--noel-paper-ink)] opacity-[.105]" />
+              <SnowWatermark className="pointer-events-none absolute -left-16 -top-16 h-36 w-36 text-[var(--noel-paper-ink)] opacity-[.085]" />
 
-              <div className="relative flex items-center justify-center gap-2.5 px-5 pt-5 sm:px-8 sm:pt-6">
+              {/* 卡纸细边与四角角花：压深金棕细线，压在纸纹之上、文字之下 */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-[1] rounded-[7px]"
+              >
+                <span className="absolute inset-[9px] rounded-[4px] border border-[var(--c-176-138-78-30)]" />
+                {FRAME_CORNERS.map(corner => (
+                  <span
+                    key={corner}
+                    className={`absolute h-4 w-4 border-[var(--c-176-138-78-50)] ${corner}`}
+                  />
+                ))}
+              </div>
+
+              <div className="relative z-[2] flex items-center justify-center gap-2.5 px-5 pt-5 sm:px-8 sm:pt-6">
                 <span className="h-[1px] w-7 bg-[linear-gradient(90deg,transparent,var(--c-216-180-119-62))]" />
                 <SmallStar className="h-2 w-2 shrink-0 text-[var(--c-176-140-88-72)]" />
+                <MiniHolly className="h-[11px] w-[11px] shrink-0 text-[var(--noel-paper-pine)]" />
                   <span className="noel-paper-serif whitespace-nowrap text-[9px] tracking-[0.34em] text-[var(--c-120-96-62-68)]">
                   A LETTER FOR YOU
                 </span>
+                <MiniPine className="h-[11px] w-[11px] shrink-0 text-[var(--noel-gold-emboss)] opacity-[.82]" />
                 <SmallStar className="h-2 w-2 shrink-0 text-[var(--c-176-140-88-72)]" />
                 <span className="h-[1px] w-7 bg-[linear-gradient(270deg,transparent,var(--c-216-180-119-62))]" />
               </div>
               <span
                 aria-hidden="true"
-                className="mx-6 mt-3 h-[1px] bg-[linear-gradient(90deg,transparent,var(--c-216-180-119-42),transparent)] sm:mx-8"
+                className="relative z-[2] mx-6 mt-3 h-[1px] bg-[linear-gradient(90deg,transparent,var(--c-216-180-119-42),transparent)] sm:mx-8"
               />
 
-              <div className="noel-scroll relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-4 sm:px-8 sm:pt-5">
+              <div className="noel-scroll relative z-[2] min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-4 sm:px-8 sm:pt-5">
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="noel-paper-serif break-words text-[clamp(17px,4.4vw,21px)] leading-[1.6] tracking-[0.04em] text-[var(--noel-paper-ink)]">
                     {letter.salutation}
@@ -471,9 +541,12 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                   {letter.signature}
                 </p>
 
-                <p className="noel-paper-serif mt-3 text-right text-[10px] tracking-[0.22em] text-[var(--c-43-36-25-36)]">
-                  {dateLabel}
-                </p>
+                <div className="mt-3 flex items-end justify-end gap-1.5">
+                  <MiniHolly className="h-[9px] w-[9px] shrink-0 text-[var(--noel-paper-pine)] opacity-90" />
+                  <p className="noel-paper-serif text-right text-[10px] tracking-[0.22em] text-[var(--c-43-36-25-36)]">
+                    {dateLabel}
+                  </p>
+                </div>
               </div>
             </article>
           </motion.div>
