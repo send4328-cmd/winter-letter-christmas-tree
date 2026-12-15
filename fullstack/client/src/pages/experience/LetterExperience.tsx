@@ -8,6 +8,7 @@ import {
 } from '@shared/api.interface';
 
 import { formatLetterBody } from './letter-defaults';
+import { LetterStickerLayer } from './letter-stickers';
 
 interface LetterExperienceProps {
   letter: LetterContent;
@@ -489,8 +490,11 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
               opacity: { duration: 0.2, delay: opened ? 0.6 : 0, ease: 'easeOut' },
             }}
           >
-            <article className="noel-paper relative flex max-h-[min(82svh,38rem)] w-full flex-col overflow-hidden rounded-[7px]">
+            {/* 外层不裁剪，贴纸可以粘在纸边、露出半截；内部滚动区仍由 article 裁剪 */}
+            <div className="relative w-full">
+              <article className="noel-paper relative flex max-h-[min(82svh,38rem)] w-full flex-col overflow-hidden rounded-[7px]">
               <SnowWatermark className="pointer-events-none absolute -bottom-[74px] -right-[62px] h-40 w-40 text-[var(--noel-paper-ink)] opacity-[.105]" />
+              <LetterStickerLayer layer="inner" revealed={revealed} />
               <SnowWatermark className="pointer-events-none absolute -left-16 -top-16 h-36 w-36 text-[var(--noel-paper-ink)] opacity-[.085]" />
 
               {/* 卡纸细边与四角角花：压深金棕细线，压在纸纹之上、文字之下 */}
@@ -548,7 +552,9 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                   </p>
                 </div>
               </div>
-            </article>
+              </article>
+              <LetterStickerLayer layer="outer" revealed={revealed} />
+            </div>
           </motion.div>
         </div>
 

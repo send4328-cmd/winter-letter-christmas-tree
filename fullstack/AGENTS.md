@@ -109,6 +109,16 @@
 - 米白纸上的装饰一律用 `--noel-gold-emboss`（压深的金棕），香槟金在纸上几乎看不见；信纸水印雪花透明度 0.05~0.07，外移到四角之外，不压文字。
 - 窄屏（375px）下信封宽度 `min(90vw, 37rem)`、字号用 clamp，不得横向溢出。
 
+## 信纸贴纸层（`letter-stickers.tsx`）
+
+- 导出 `LetterStickerLayer({ layer, revealed })`，信纸展开后浮出 12 类手写内联 SVG 贴纸：tree / bell / snowA / snowB / snowC / hat / sock / ginger / reindeer / santa / star5 / star4。
+- 模切白边走 SVG 滤镜：`feMorphology(dilate 2.6)` + `feFlood(--noel-paper)` + `feComposite/feMerge`，纸白描边随图形外扩；外层 span 再叠 `drop-shadow(0 2px 3px var(--c-60-44-20-22))` 做贴纸投影。
+- 两层挂载：外层在 `article` 外的 `relative w-full` 包装里（`z-[3]`、不裁剪、奶白色调，允许粘在纸边露出半截）；内层在 `article` 内（`z-[1]`、金色调，文字容器为 `z-[2]`，贴纸不压字）。外层包裹是必需的，`article` 自身 `overflow-hidden` 只为裁剪内部滚动区。
+- 坐标是四套固定列表：`DESKTOP_OUTER`(12) / `DESKTOP_INNER`(4) / `COMPACT_OUTER`(3) / `COMPACT_INNER`(2)，`max-width: 699px` 走窄屏两套；禁止随机坐标，改版直接调列表。底部两枚压到 `-26` / `-27`（窄屏 `-18`），避免压到落款与日期。
+- 入场：`revealed` 后逐枚 `scale .8 → 1`、opacity 到该枚设定值，delay 递增 0.07s、单枚 0.26s（`ease [0.34,1.4,0.52,1]`）；之后 ±1.3° 慢呼吸旋转，周期 6.4~9.1s 错开；`prefers-reduced-motion` 下全部动画取消、直接显示。
+- 贴纸一律 `pointer-events-none` + `aria-hidden`；内层贴纸是 `article` 的绝对定位子元素，长信滚动（滚动发生在内部内容容器）时贴纸不动。
+- 贴纸色值令牌：`--noel-sticker-pine-deep` / `red-deep` / `gold-deep` / `gold-light` / `ginger` / `ginger-deep`，配 `--noel-paper-pine`、`--noel-paper-shade`；新增贴纸配色先进令牌再用。
+
 ## 检查
 
 - 类型：`npm run type:check`；lint：`npm run lint`（生成文件 `server/database/schema.ts` 的 unused eslint-disable 警告为模板基线）。

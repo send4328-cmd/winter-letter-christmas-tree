@@ -97,6 +97,14 @@
   /* 纸面墨绿：低饱和深绿，用于信纸上的冬青叶，禁止换成亮绿 */
   --noel-paper-pine: #4a5847;
 
+  /* 信纸贴纸：实色填充 + 一档压深描边，整体饱和度与信纸同档 */
+  --noel-sticker-pine-deep: #36432f;
+  --noel-sticker-red-deep: #5b2024;
+  --noel-sticker-gold-deep: #8a6636;
+  --noel-sticker-gold-light: #cfae74;
+  --noel-sticker-ginger: #c19a62;
+  --noel-sticker-ginger-deep: #94713f;
+
   /* 辅助：低饱和银绿 */
   --noel-mint: #9eb3a5;
   --noel-mint-faint: rgba(158, 179, 165, 0.62);
