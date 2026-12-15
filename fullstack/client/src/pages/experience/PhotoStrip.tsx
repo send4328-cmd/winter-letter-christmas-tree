@@ -7,7 +7,7 @@ interface PhotoStripProps {
 const PhotoStrip = ({ photos }: PhotoStripProps) => {
   if (!photos.length) {
     return (
-      <p className="rounded-xl border border-dashed border-[#f0d6a0]/20 px-4 py-5 text-center text-xs tracking-wide text-[#f5ead4]/55">
+      <p className="rounded-xl border border-dashed border-[var(--noel-gold-line)] px-4 py-5 text-center text-xs tracking-wide text-[var(--noel-ivory-faint)]">
         相册还是空的，先去挂几张照片吧
       </p>
     );
@@ -18,7 +18,7 @@ const PhotoStrip = ({ photos }: PhotoStripProps) => {
       {photos.map((photo, index) => (
         <div
           key={photo.id}
-          className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-[#f0d6a0]/30 bg-[#04100c] shadow-[0_6px_18px_rgb(0_0_0_/_0.45)] sm:h-16 sm:w-16"
+          className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-[var(--noel-gold-line-strong)] bg-[var(--noel-ink-deep)] shadow-[0_6px_18px_rgb(0_0_0_/_0.45)] sm:h-16 sm:w-16"
         >
           <Image
             src={photo.url}
