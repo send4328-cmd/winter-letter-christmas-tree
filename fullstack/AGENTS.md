@@ -114,7 +114,8 @@
 - 导出 `LetterStickerLayer({ layer, revealed })`，信纸展开后浮出 12 类手写内联 SVG 贴纸：tree / bell / snowA / snowB / snowC / hat / sock / ginger / reindeer / santa / star5 / star4。
 - 模切白边走 SVG 滤镜：`feMorphology(dilate 2.6)` + `feFlood(--noel-paper)` + `feComposite/feMerge`，纸白描边随图形外扩；外层 span 再叠 `drop-shadow(0 2px 3px var(--c-60-44-20-22))` 做贴纸投影。
 - 两层挂载：外层在 `article` 外的 `relative w-full` 包装里（`z-[3]`、不裁剪、奶白色调，允许粘在纸边露出半截）；内层在 `article` 内（`z-[1]`、金色调，文字容器为 `z-[2]`，贴纸不压字）。外层包裹是必需的，`article` 自身 `overflow-hidden` 只为裁剪内部滚动区。
-- 坐标是四套固定列表：`DESKTOP_OUTER`(12) / `DESKTOP_INNER`(4) / `COMPACT_OUTER`(3) / `COMPACT_INNER`(2)，`max-width: 699px` 走窄屏两套；禁止随机坐标，改版直接调列表。底部两枚压到 `-26` / `-27`（窄屏 `-18`），避免压到落款与日期。
+- 坐标是四套固定列表：`DESKTOP_OUTER`(7，露半截在纸边外) / `DESKTOP_INNER`(9，16~34px 贴在纸面留白) / `COMPACT_OUTER`(3) / `COMPACT_INNER`(4，≤18px)，`max-width: 699px` 走窄屏两套；禁止随机坐标，改版直接调列表。底部两枚压到 `-26` / `-27`（窄屏 `-18`），避免压到落款与日期。
+- **内侧贴纸与文字零交集是硬约束**：正文列左右各只有 `px-5`/`sm:px-8` 的窄条（窄屏 20px、桌面 32px），长信在 scrollTop=0 时正文会一直排到裁剪底边，所以内侧只能落在标题带（`A LETTER FOR YOU` 两侧、分隔线以上）与左右窄条内；底部带只在滚到底时才空出来，不能依赖。改坐标后必须量测：`Range.getClientRects()` 取逐行字形行盒（不是 `p` 的元素盒，元素盒含段间距与溢出空白会误报）算交集，桌面顶/底、短信、375 顶/底五个状态都要为 0。内层呼吸 ±0.65°、外层 ±1.3°，内层 opacity .78~.86、外层 .9。
 - 入场：`revealed` 后逐枚 `scale .8 → 1`、opacity 到该枚设定值，delay 递增 0.07s、单枚 0.26s（`ease [0.34,1.4,0.52,1]`）；之后 ±1.3° 慢呼吸旋转，周期 6.4~9.1s 错开；`prefers-reduced-motion` 下全部动画取消、直接显示。
 - 贴纸一律 `pointer-events-none` + `aria-hidden`；内层贴纸是 `article` 的绝对定位子元素，长信滚动（滚动发生在内部内容容器）时贴纸不动。
 - 贴纸色值令牌：`--noel-sticker-pine-deep` / `red-deep` / `gold-deep` / `gold-light` / `ginger` / `ginger-deep`，配 `--noel-paper-pine`、`--noel-paper-shade`；新增贴纸配色先进令牌再用。
