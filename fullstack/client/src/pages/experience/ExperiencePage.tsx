@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import {
@@ -806,7 +807,7 @@ const ExperiencePage = () => {
   );
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-[#04100c]">
+    <div className="fixed inset-0 overflow-hidden bg-[var(--noel-ink)]">
       {albumAdopted ? (
         <iframe
           ref={iframeRef}
@@ -865,13 +866,18 @@ const ExperiencePage = () => {
         />
       ) : null}
 
-      {!isShareView && composerOpen ? (
-        <LetterComposer
-          initialLetter={letter}
-          onConfirm={handleLetterConfirm}
-          onCancel={handleLetterCancel}
-          onDelete={handleLetterDelete}
-        />
+      {!isShareView ? (
+        <AnimatePresence>
+          {composerOpen ? (
+            <LetterComposer
+              key="letter-composer"
+              initialLetter={letter}
+              onConfirm={handleLetterConfirm}
+              onCancel={handleLetterCancel}
+              onDelete={handleLetterDelete}
+            />
+          ) : null}
+        </AnimatePresence>
       ) : null}
 
       {!isShareView ? (

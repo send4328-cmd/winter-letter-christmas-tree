@@ -120,12 +120,12 @@ const ShareDialog = ({
   };
 
   const invitePanel = inviteOpen ? (
-    <div className="rounded-xl border border-[#f0d6a0]/22 bg-[#0a1d16] px-3.5 py-4">
-      <p className="text-[12.5px] leading-relaxed text-[#f7e6c4]/88">
+    <div className="noel-panel-soft rounded-xl px-3.5 py-4">
+      <p className="text-[12.5px] leading-relaxed text-[var(--noel-ivory-soft)]">
         要不要再写一封信，把这份冬日的温柔一起送给 TA？
       </p>
       {letter ? (
-        <p className="mt-1.5 text-[11px] leading-relaxed text-[#f0d6a0]/55">
+        <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--noel-mint-faint)]">
           已经写好一封信，会随链接一起寄出。
         </p>
       ) : null}
@@ -134,7 +134,7 @@ const ShareDialog = ({
           type="button"
           disabled={busy}
           onClick={onWriteLetter}
-          className="h-10 rounded-xl bg-[#d9b978] text-[12.5px] text-[#04100c] hover:bg-[#e8ca8f]"
+          className="noel-primary h-10 rounded-full text-[12.5px] tracking-[0.1em]"
         >
           写一封信
         </Button>
@@ -146,7 +146,7 @@ const ShareDialog = ({
             setInviteOpen(false);
             onPublish();
           }}
-          className="h-10 rounded-xl border-[#f0d6a0]/30 bg-transparent text-[12.5px] text-[#f7e6c4] hover:bg-[#f0d6a0]/10"
+          className="noel-ghost h-10 rounded-full text-[12.5px] tracking-[0.1em]"
         >
           暂时不写
         </Button>
@@ -155,12 +155,12 @@ const ShareDialog = ({
   ) : null;
 
   const modeRow = (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#f0d6a0]/12 pt-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--noel-gold-line)] pt-3">
       <div className="min-w-0">
-        <p className="text-[10px] tracking-[0.2em] text-[#f0d6a0]/45">
+        <p className="text-[9.5px] tracking-[0.3em] text-[rgba(216_180_119_0.5)]">
           当前分享模式
         </p>
-        <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#f7e6c4]/78">
+        <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--noel-ivory-soft)]">
           {draftKind === 'exclusive'
             ? '专属分享 · 一位朋友'
             : '通用分享 · 一条链接发给所有人'}
@@ -170,7 +170,7 @@ const ShareDialog = ({
         type="button"
         variant="ghost"
         onClick={onOpenManager}
-        className="h-8 shrink-0 rounded-full px-2.5 text-[11px] text-[#f0d6a0]/72 hover:bg-[#f0d6a0]/8 hover:text-[#f7e6c4]"
+        className="h-8 shrink-0 rounded-full px-2.5 text-[11px] text-[rgba(216_180_119_0.72)] transition-colors duration-[220ms] hover:bg-[var(--noel-gold-wash)] hover:text-[var(--noel-gold-hi)]"
       >
         <Settings2 className="mr-1 size-3.5" />
         分享管理
@@ -184,13 +184,9 @@ const ShareDialog = ({
         type="button"
         role="radio"
         aria-checked={draftKind === 'exclusive'}
-        variant={draftKind === 'exclusive' ? 'default' : 'outline'}
+        variant="outline"
         onClick={() => onKindChange('exclusive')}
-        className={
-          draftKind === 'exclusive'
-            ? 'h-8 rounded-lg bg-[#f0d6a0] text-[11px] text-[#06130f] hover:bg-[#f6e0b4]'
-            : 'h-8 rounded-lg border-[#f0d6a0]/22 bg-transparent text-[11px] text-[#f5ead4]/70 hover:bg-[#f0d6a0]/8'
-        }
+        className="noel-chip h-8 rounded-full text-[11.5px] tracking-[0.1em]"
       >
         专属
       </Button>
@@ -198,13 +194,9 @@ const ShareDialog = ({
         type="button"
         role="radio"
         aria-checked={draftKind === 'universal'}
-        variant={draftKind === 'universal' ? 'default' : 'outline'}
+        variant="outline"
         onClick={() => onKindChange('universal')}
-        className={
-          draftKind === 'universal'
-            ? 'h-8 rounded-lg bg-[#f0d6a0] text-[11px] text-[#06130f] hover:bg-[#f6e0b4]'
-            : 'h-8 rounded-lg border-[#f0d6a0]/22 bg-transparent text-[11px] text-[#f5ead4]/70 hover:bg-[#f0d6a0]/8'
-        }
+        className="noel-chip h-8 rounded-full text-[11.5px] tracking-[0.1em]"
       >
         通用
       </Button>
@@ -215,47 +207,42 @@ const ShareDialog = ({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
-          className="max-h-[88vh] w-[min(92vw,520px)] max-w-[min(92vw,520px)] grid-cols-1 gap-4 overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-[#f0d6a0]/25 bg-[#06130f] p-5 text-[#f5ead4] shadow-[0_30px_90px_rgb(0_0_0_/_0.72)] sm:max-w-[520px] sm:p-6 max-sm:max-w-[min(92vw,520px)] [&>*]:min-w-0"
-          style={{ fontFamily: '"Avenir Next", "PingFang SC", sans-serif' }}
+          className="noel-glass max-h-[88vh] w-[min(92vw,520px)] max-w-[min(92vw,520px)] grid-cols-1 gap-4 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[18px] p-5 text-[var(--noel-ivory)] sm:max-w-[520px] sm:p-6 max-sm:max-w-[min(92vw,520px)] [&>*]:min-w-0"
+          style={{ fontFamily: 'var(--noel-sans)' }}
         >
           <DialogHeader className="min-w-0 gap-2 pr-7 text-left">
-            <p className="text-[10px] tracking-[0.42em] text-[#f0d6a0]/60">
-              WINTER LETTER
-            </p>
-            <DialogTitle
-              className="text-2xl leading-tight font-normal text-[#f7ecd8]"
-              style={{ fontFamily: '"Ma Shan Zheng", "Songti SC", serif' }}
-            >
+            <p className="noel-eyebrow">WINTER LETTER</p>
+            <DialogTitle className="noel-title text-[24px] leading-tight">
               把这棵极光圣诞树，寄给朋友
             </DialogTitle>
-            <DialogDescription className="text-[13px] leading-relaxed text-[#f5ead4]/62">
+            <DialogDescription className="text-[13px] leading-relaxed text-[var(--noel-mint-faint)]">
               相册中的照片和你写下的信件，会先在浏览器里加密，再生成专属分享链接。朋友打开链接后，内容将在浏览器本地解密，随后便能看到你分享的照片和信件。
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3">
-            <div className="flex items-center justify-between text-[11px] tracking-[0.16em] text-[#f0d6a0]/62">
+            <div className="flex items-center justify-between text-[10px] tracking-[0.22em] text-[rgba(216_180_119_0.62)]">
               <span>相册里的照片</span>
-              <span>
+              <span className="tabular-nums text-[var(--noel-ivory-faint)]">
                 {photos.length} / {SHARE_MAX_PHOTOS}
               </span>
             </div>
             <PhotoStrip photos={photos} />
           </div>
 
-          <div className="rounded-xl border border-[#f0d6a0]/20 bg-[#f0d6a0]/7 px-3.5 py-3">
+          <div className="noel-panel-soft rounded-xl px-3.5 py-3">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[10px] tracking-[0.22em] text-[#f0d6a0]/55">
+                <p className="text-[9.5px] tracking-[0.3em] text-[rgba(216_180_119_0.5)]">
                   随链接一起寄出的一封信
                 </p>
                 {letter ? (
-                  <p className="mt-1 truncate text-[12.5px] text-[#f7e6c4]/86">
+                  <p className="mt-1.5 truncate text-[12.5px] text-[var(--noel-ivory)]">
                     {LETTER_RECIPIENT_LABELS[letter.recipient]} ·{' '}
                     {letter.salutation.replace(/[:：]\s*$/u, '')}
                   </p>
                 ) : (
-                  <p className="mt-1 text-[12.5px] text-[#f7e6c4]/86">
+                  <p className="mt-1.5 text-[12.5px] text-[var(--noel-ivory-soft)]">
                     还未写下这封信
                   </p>
                 )}
@@ -265,14 +252,14 @@ const ShareDialog = ({
                 variant="outline"
                 disabled={busy}
                 onClick={onWriteLetter}
-                className="h-8 shrink-0 border-[#f0d6a0]/30 bg-transparent px-3 text-[11px] text-[#f7e6c4] hover:bg-[#f0d6a0]/10"
+                className="noel-ghost h-8 shrink-0 rounded-full px-3 text-[11px]"
               >
                 {letter ? '修改这封信' : '写一封吧'}
               </Button>
             </div>
           </div>
 
-          <p className="rounded-xl border border-[#f0d6a0]/18 bg-[#f0d6a0]/6 px-3.5 py-3 text-[11.5px] leading-relaxed text-[#f6e6c8]/72">
+          <p className="noel-panel-soft rounded-xl px-3.5 py-3 text-[11.5px] leading-relaxed text-[var(--noel-ivory-faint)]">
             照片和信件都会在浏览器里加密后再上传，服务端只保存密文；解密密钥只放在分享链接的 # 后面。内容仅用于本页展示，7 天后自动删除。请勿上传违法或侵犯他人隐私的内容。
           </p>
 
@@ -280,9 +267,9 @@ const ShareDialog = ({
             <div className="space-y-2.5">
               {kindSwitch}
               {modeRow}
-              <div className="flex items-center justify-between text-[11px] tracking-[0.16em] text-[#f0d6a0]/62">
+              <div className="flex items-center justify-between text-[10px] tracking-[0.22em] text-[rgba(216_180_119_0.62)]">
                 <span>分享链接</span>
-                <span className="text-[#f0b5a0]/72">已删除</span>
+                <span className="text-[var(--noel-danger)]">已删除</span>
               </div>
               <Input
                 readOnly
@@ -290,11 +277,11 @@ const ShareDialog = ({
                 value=""
                 placeholder="分享已删除"
                 aria-label="分享链接已删除"
-                className="h-10 cursor-not-allowed border-[#f0d6a0]/15 bg-[#02100b]/60 text-[12px] text-[#f5ead4]/35 placeholder:text-[#f5ead4]/28 disabled:opacity-100"
+                className="noel-input h-10 cursor-not-allowed text-[12px] opacity-55 disabled:opacity-55"
               />
               <p
                 role="status"
-                className="rounded-lg border border-[#f0b5a0]/18 bg-[#f0b5a0]/6 px-3 py-2 text-[11.5px] leading-relaxed text-[#f6d8c8]/78"
+                className="rounded-lg border border-[rgba(224_160_138_0.2)] bg-[rgba(224_160_138_0.07)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--noel-danger)]"
               >
                 分享已删除，服务器上的照片和信件已清理。
               </p>
@@ -302,12 +289,12 @@ const ShareDialog = ({
                 type="button"
                 disabled={busy}
                 onClick={startPublish}
-                className="h-11 w-full rounded-xl border border-[#f0d6a0]/45 bg-[#f0d6a0] text-[13px] font-medium tracking-[0.12em] text-[#06130f] hover:bg-[#f6e0b4] disabled:opacity-45"
+                className="noel-primary h-11 w-full rounded-full text-[12.5px] tracking-[0.16em] disabled:opacity-45"
               >
                 {busy ? '正在上传…' : '重新生成分享'}
               </Button>
               {!canPublish ? (
-                <p className="text-[11px] text-[#f5ead4]/45">
+                <p className="text-[11px] text-[var(--noel-ivory-ghost)]">
                   {SHARE_EMPTY_CONTENT_MESSAGE}
                 </p>
               ) : null}
@@ -315,9 +302,9 @@ const ShareDialog = ({
             </div>
           ) : shareRecord ? (
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-[11px] tracking-[0.16em] text-[#f0d6a0]/62">
+              <div className="flex items-center justify-between text-[10px] tracking-[0.22em] text-[rgba(216_180_119_0.62)]">
                 <span>分享链接</span>
-                <span>7 天后失效</span>
+                <span className="text-[var(--noel-ivory-faint)]">7 天后失效</span>
               </div>
               {shareUrl ? (
                 <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
@@ -326,7 +313,7 @@ const ShareDialog = ({
                     value={shareUrl}
                     aria-label="分享链接"
                     title={shareUrl}
-                    className="h-10 w-full min-w-0 truncate border-[#f0d6a0]/22 bg-[#02100b] text-[12px] text-[#f5ead4]/85 focus-visible:ring-[#f0d6a0]/40 sm:flex-1"
+                    className="noel-input h-10 w-full min-w-0 truncate text-[12px] sm:flex-1"
                   />
                   <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
                     <Button
@@ -334,7 +321,7 @@ const ShareDialog = ({
                       variant="outline"
                       disabled={deleting}
                       onClick={onCopy}
-                      className="h-10 w-full justify-center gap-2 border-[#f0d6a0]/30 bg-transparent px-3 text-[12px] text-[#f7e6c4] hover:bg-[#f0d6a0]/10 sm:w-auto sm:shrink-0"
+                      className="noel-ghost h-10 w-full justify-center gap-2 rounded-full px-3 text-[12px] sm:w-auto sm:shrink-0"
                     >
                       <Copy className="size-4" />
                       复制链接
@@ -342,7 +329,7 @@ const ShareDialog = ({
                     <Button
                       asChild
                       variant="outline"
-                      className="h-10 w-full justify-center gap-2 border-[#f0d6a0]/30 bg-transparent px-3 text-[12px] text-[#f7e6c4] hover:bg-[#f0d6a0]/10 sm:w-auto sm:shrink-0"
+                      className="noel-ghost h-10 w-full justify-center gap-2 rounded-full px-3 text-[12px] sm:w-auto sm:shrink-0"
                     >
                       <UniversalLink
                         to={shareUrl}
@@ -357,11 +344,11 @@ const ShareDialog = ({
                   </div>
                 </div>
               ) : (
-                <p className="rounded-lg border border-[#f0d6a0]/18 bg-[#f0d6a0]/6 px-3 py-2 text-[11.5px] leading-relaxed text-[#f6e6c8]/72">
+                <p className="noel-panel-soft rounded-lg px-3 py-2 text-[11.5px] leading-relaxed text-[var(--noel-ivory-faint)]">
                   这条旧链接没有解密密钥。点下方「重新同步分享」会生成一条带密钥的完整链接。
                 </p>
               )}
-              <p className="text-[11px] text-[#f5ead4]/45">
+              <p className="text-[11px] text-[var(--noel-ivory-ghost)]">
                 {formatExpiry(shareRecord.expiresAt)} 失效，届时照片和信件会一起删除。
               </p>
             </div>
@@ -370,12 +357,11 @@ const ShareDialog = ({
           {message ? (
             <p
               role="status"
-              className="rounded-lg border border-[#f0d6a0]/20 bg-[#f0d6a0]/8 px-3 py-2 text-[11.5px] leading-relaxed text-[#f7e6c4]"
+              className="rounded-lg border border-[var(--noel-gold-line-strong)] bg-[var(--noel-gold-wash)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--noel-gold-hi)]"
             >
               {message}
             </p>
           ) : null}
-
 
           {!shareDeleted ? (
             <>
@@ -386,7 +372,7 @@ const ShareDialog = ({
                   type="button"
                   disabled={busy || deleting}
                   onClick={startPublish}
-                  className="h-11 w-full rounded-xl border border-[#f0d6a0]/45 bg-[#f0d6a0] text-[13px] font-medium tracking-[0.12em] text-[#06130f] hover:bg-[#f6e0b4] disabled:opacity-45"
+                  className="noel-primary h-11 w-full rounded-full text-[12.5px] tracking-[0.16em] disabled:opacity-45"
                 >
                   {busy
                     ? '正在上传…'
@@ -397,12 +383,12 @@ const ShareDialog = ({
                       : '生成分享链接'}
                 </Button>
                 {shareRecord && hasPendingChanges ? (
-                  <p className="text-[11px] text-[#f0d6a0]/60">
+                  <p className="text-[11px] text-[rgba(216_180_119_0.6)]">
                     相册有变化，更新后链接不变。
                   </p>
                 ) : null}
                 {!canPublish ? (
-                  <p className="text-[11px] text-[#f5ead4]/45">
+                  <p className="text-[11px] text-[var(--noel-ivory-ghost)]">
                     {SHARE_EMPTY_CONTENT_MESSAGE}
                   </p>
                 ) : null}
@@ -418,7 +404,7 @@ const ShareDialog = ({
                     size="sm"
                     disabled={busy || deleting}
                     onClick={() => setConfirmOpen(true)}
-                    className="h-8 px-2 text-[11px] text-[#f5ead4]/38 hover:bg-transparent hover:text-[#f0b5a0]"
+                    className="h-8 px-2 text-[11px] text-[var(--noel-ivory-ghost)] transition-colors duration-[220ms] hover:bg-transparent hover:text-[var(--noel-danger)]"
                   >
                     <Trash2 className="size-3.5" />
                     {deleting ? '删除中…' : '删除分享链接'}
@@ -431,22 +417,19 @@ const ShareDialog = ({
       </Dialog>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent className="w-[min(90vw,420px)] max-w-[min(90vw,420px)] gap-4 rounded-2xl border border-[#f0d6a0]/25 bg-[#06130f] p-5 text-[#f5ead4] shadow-[0_30px_90px_rgb(0_0_0_/_0.72)]">
+        <AlertDialogContent className="noel-glass w-[min(90vw,420px)] max-w-[min(90vw,420px)] gap-4 rounded-2xl p-5 text-[var(--noel-ivory)]">
           <AlertDialogHeader className="gap-2 text-left">
-            <AlertDialogTitle
-              className="text-lg font-normal text-[#f7ecd8]"
-              style={{ fontFamily: '"Ma Shan Zheng", "Songti SC", serif' }}
-            >
+            <AlertDialogTitle className="noel-title text-[18px]">
               确定删除这条分享链接？
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-[12.5px] leading-relaxed text-[#f5ead4]/66">
+            <AlertDialogDescription className="text-[12.5px] leading-relaxed text-[var(--noel-mint-faint)]">
               删除后链接立即失效，服务器上的照片和信件会一并删除；对方再打开只会看到「已删除」，且无法恢复。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2">
             <AlertDialogCancel
               disabled={deleting}
-              className="h-10 border-[#f0d6a0]/25 bg-transparent text-[#f7e6c4] hover:bg-[#f0d6a0]/10"
+              className="noel-ghost h-10 rounded-full text-[12px] tracking-[0.12em]"
             >
               取消
             </AlertDialogCancel>
@@ -454,7 +437,7 @@ const ShareDialog = ({
               type="button"
               disabled={deleting}
               onClick={() => void handleConfirmDelete()}
-              className="h-10 border border-[#e0a08a]/40 bg-[#e0a08a]/14 text-[#f0b5a0] hover:bg-[#e0a08a]/22"
+              className="h-10 rounded-full border border-[rgba(224_160_138_0.4)] bg-[rgba(224_160_138_0.14)] text-[12px] text-[var(--noel-danger)] transition-colors duration-[220ms] hover:bg-[rgba(224_160_138_0.22)]"
             >
               {deleting ? '删除中…' : '确认删除'}
             </Button>
