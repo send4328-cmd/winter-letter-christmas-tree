@@ -71,8 +71,8 @@ const statusLabel = (draft: Draft): string => {
 const statusTone = (draft: Draft): string => {
   if (draft.status === 'revoked') return 'text-[var(--noel-danger)]';
   if (!draft.share) return 'text-[var(--noel-ivory-ghost)]';
-  if (draft.status === 'expired') return 'text-[rgba(224,160,138,0.75)]';
-  return 'text-[rgba(158,179,165,0.92)]';
+  if (draft.status === 'expired') return 'text-[var(--c-224-160-138-75)]';
+  return 'text-[var(--c-158-179-165-92)]';
 };
 
 const DraftListItem = ({
@@ -117,7 +117,7 @@ const DraftListItem = ({
       className={`min-w-0 rounded-xl border px-3.5 py-3 transition-colors duration-[220ms] ${
         active
           ? 'border-[var(--noel-gold-line-strong)] bg-[var(--noel-gold-wash)]'
-          : 'border-[var(--noel-gold-line)] bg-[rgba(4,16,12,0.42)]'
+          : 'border-[var(--noel-gold-line)] bg-[var(--c-4-16-12-42)]'
       }`}
     >
       <div className="flex min-w-0 items-start justify-between gap-3">
@@ -152,7 +152,7 @@ const DraftListItem = ({
                 {draft.note.trim() || '未命名'}
               </h3>
               {active ? (
-                <span className="shrink-0 rounded-full border border-[var(--noel-gold-line-strong)] px-1.5 py-0.5 text-[9px] tracking-[0.08em] text-[rgba(216,180,119,0.78)]">
+                <span className="shrink-0 rounded-full border border-[var(--noel-gold-line-strong)] px-1.5 py-0.5 text-[9px] tracking-[0.08em] text-[var(--c-216-180-119-78)]">
                   当前编辑
                 </span>
               ) : null}
@@ -215,7 +215,7 @@ const DraftListItem = ({
           variant="ghost"
           disabled={!canRevoke || busy}
           onClick={onRevoke}
-          className="h-7 rounded-full px-2.5 text-[10.5px] text-[var(--noel-ivory-faint)] transition-colors duration-[220ms] hover:bg-[rgba(224,160,138,0.08)] hover:text-[var(--noel-danger)]"
+          className="h-7 rounded-full px-2.5 text-[10.5px] text-[var(--noel-ivory-faint)] transition-colors duration-[220ms] hover:bg-[var(--c-224-160-138-8)] hover:text-[var(--noel-danger)]"
         >
           <Link2Off className="mr-1 size-3" />
           撤销链接
@@ -225,7 +225,7 @@ const DraftListItem = ({
           variant="ghost"
           disabled={busy}
           onClick={onDelete}
-          className="h-7 rounded-full px-2.5 text-[10.5px] text-[var(--noel-ivory-ghost)] transition-colors duration-[220ms] hover:bg-[rgba(224,160,138,0.1)] hover:text-[var(--noel-danger)]"
+          className="h-7 rounded-full px-2.5 text-[10.5px] text-[var(--noel-ivory-ghost)] transition-colors duration-[220ms] hover:bg-[var(--c-224-160-138-10)] hover:text-[var(--noel-danger)]"
         >
           <Trash2 className="mr-1 size-3" />
           删除作品
@@ -237,14 +237,14 @@ const DraftListItem = ({
 
 const LocalLetterPreview = ({ letter }: { letter: LetterContent }) => (
   <div className="noel-panel-soft rounded-xl p-4">
-    <p className="text-[9.5px] tracking-[0.3em] text-[rgba(216,180,119,0.5)]">
+    <p className="text-[9.5px] tracking-[0.3em] text-[var(--c-216-180-119-50)]">
       {LETTER_RECIPIENT_LABELS[letter.recipient]}
     </p>
     <p className="noel-title mt-3 text-[13.5px]">{letter.salutation}</p>
     <p className="mt-3 whitespace-pre-wrap noel-paper-body text-[12.5px] leading-[1.9] text-[var(--noel-ivory-soft)]">
       {letter.body}
     </p>
-    <p className="mt-4 text-right text-[12.5px] text-[rgba(216,180,119,0.78)]">
+    <p className="mt-4 text-right text-[12.5px] text-[var(--c-216-180-119-78)]">
       {letter.signature}
     </p>
   </div>
@@ -371,7 +371,7 @@ const ShareManagerDialog = ({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           className="noel-glass grid max-h-[86vh] w-[min(92vw,560px)] max-w-[min(92vw,560px)] grid-cols-1 gap-0 overflow-hidden rounded-[18px] p-0 text-[var(--noel-ivory)] max-sm:max-w-[min(92vw,560px)] [&>*]:min-w-0"
-          style={{ fontFamily: 'var(--noel-sans)' }}
+          style={{ fontFamily: "var(--noel-sans)" }}
         >
           <DialogHeader className="shrink-0 gap-1.5 border-b border-[var(--noel-gold-line)] px-5 pb-3 pr-12 pt-5 text-left sm:px-6">
             <p className="noel-eyebrow">SHARE ARCHIVE</p>
@@ -388,7 +388,7 @@ const ShareManagerDialog = ({
             onValueChange={value => setTab(value as DraftKind)}
             className="flex min-h-0 flex-1 flex-col gap-0"
           >
-            <TabsList className="mx-5 mt-3 grid h-9 w-auto shrink-0 grid-cols-2 rounded-full border border-[var(--noel-gold-line)] bg-[rgba(4,16,12,0.55)] p-1 sm:mx-6">
+            <TabsList className="mx-5 mt-3 grid h-9 w-auto shrink-0 grid-cols-2 rounded-full border border-[var(--noel-gold-line)] bg-[var(--c-4-16-12-55)] p-1 sm:mx-6">
               <TabsTrigger
                 value="exclusive"
                 className="rounded-full text-[11.5px] text-[var(--noel-mint-faint)] transition-colors duration-[220ms] data-[state=active]:bg-[var(--noel-gold-wash-strong)] data-[state=active]:text-[var(--noel-gold-hi)]"
@@ -506,7 +506,7 @@ const ShareManagerDialog = ({
       >
         <DialogContent
           className="noel-glass max-h-[86vh] w-[min(92vw,560px)] max-w-[min(92vw,560px)] grid-cols-1 gap-4 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[18px] p-5 text-[var(--noel-ivory)] max-sm:max-w-[min(92vw,560px)] [&>*]:min-w-0"
-          style={{ fontFamily: 'var(--noel-sans)' }}
+          style={{ fontFamily: "var(--noel-sans)" }}
         >
           <DialogHeader className="gap-1.5 pr-7 text-left">
             <p className="noel-eyebrow">LOCAL PREVIEW</p>
@@ -523,7 +523,7 @@ const ShareManagerDialog = ({
               {Array.from({ length: 4 }).map((_, index) => (
                 <Skeleton
                   key={index}
-                  className="aspect-[4/3] rounded-xl bg-[rgba(216,180,119,0.08)]"
+                  className="aspect-[4/3] rounded-xl bg-[var(--c-216-180-119-8)]"
                 />
               ))}
             </div>
@@ -580,7 +580,7 @@ const ShareManagerDialog = ({
               type="button"
               disabled={Boolean(busyId)}
               onClick={() => void confirmRevoke()}
-              className="h-10 rounded-full border border-[rgba(224,160,138,0.4)] bg-[rgba(224,160,138,0.14)] text-[12px] text-[var(--noel-danger)] transition-colors duration-[220ms] hover:bg-[rgba(224,160,138,0.22)]"
+              className="h-10 rounded-full border border-[var(--c-224-160-138-40)] bg-[var(--c-224-160-138-14)] text-[12px] text-[var(--noel-danger)] transition-colors duration-[220ms] hover:bg-[var(--c-224-160-138-22)]"
             >
               {busyId ? <Loader2 className="mr-1 size-4 animate-spin" /> : null}
               确认撤销
@@ -615,7 +615,7 @@ const ShareManagerDialog = ({
               type="button"
               disabled={Boolean(busyId)}
               onClick={() => void confirmDelete()}
-              className="h-10 rounded-full border border-[rgba(224,160,138,0.4)] bg-[rgba(224,160,138,0.14)] text-[12px] text-[var(--noel-danger)] transition-colors duration-[220ms] hover:bg-[rgba(224,160,138,0.22)]"
+              className="h-10 rounded-full border border-[var(--c-224-160-138-40)] bg-[var(--c-224-160-138-14)] text-[12px] text-[var(--noel-danger)] transition-colors duration-[220ms] hover:bg-[var(--c-224-160-138-22)]"
             >
               {busyId ? <Loader2 className="mr-1 size-4 animate-spin" /> : null}
               删除作品

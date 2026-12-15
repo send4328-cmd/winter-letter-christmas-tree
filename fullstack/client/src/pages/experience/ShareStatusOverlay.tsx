@@ -34,26 +34,26 @@ const ShareStatusOverlay = ({
     return (
       <div
         role="status"
-        className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(10_21_18_0.74)] px-6 backdrop-blur-[4px]"
+        className="noel-scrim fixed inset-0 z-40 flex items-center justify-center px-5"
       >
-        <div className="flex w-[min(88vw,20rem)] flex-col items-center text-center">
-          <div className="relative grid h-[68px] w-[68px] place-items-center">
+        <div className="noel-glass flex w-[min(88vw,20rem)] flex-col items-center rounded-2xl px-6 py-6 text-center">
+          <div className="relative grid h-[62px] w-[62px] place-items-center">
             <span className="absolute inset-0 rounded-full border border-[var(--noel-gold-line)]" />
-            <span className="absolute inset-0 animate-[spin_3.2s_linear_infinite] rounded-full border border-transparent border-t-[var(--noel-gold)] border-r-[rgba(216_180_119_0.32)]" />
-            <span className="absolute inset-[9px] rounded-full bg-[radial-gradient(circle_at_50%_40%,rgba(216_180_119_0.18),transparent_70%)]" />
+            <span className="absolute inset-0 animate-[spin_3.2s_linear_infinite] rounded-full border border-transparent border-t-[var(--noel-gold)] border-r-[var(--c-216-180-119-32)]" />
+            <span className="absolute inset-[9px] rounded-full bg-[radial-gradient(circle_at_50%_40%,var(--c-216-180-119-18),transparent_70%)]" />
             <Mail className="relative h-5 w-5 text-[var(--noel-gold-hi)]" strokeWidth={1.25} />
           </div>
 
-          <p className="noel-title mt-5 text-[15px] tracking-[0.18em] text-[var(--noel-gold-hi)]">
+          <p className="noel-title mt-4 text-[clamp(14px,3.8vw,15px)] tracking-[0.18em] text-[var(--noel-gold-hi)]">
             正在取回这封冬日来信
           </p>
           <p className="mt-2 text-[9.5px] tracking-[0.34em] text-[var(--noel-ivory-ghost)]">
             DECRYPTING IN YOUR BROWSER
           </p>
 
-          <div className="mt-6 flex w-full flex-col gap-2">
-            <span className="h-[1px] w-full animate-pulse bg-[linear-gradient(90deg,transparent,rgba(216_180_119_0.28),transparent)]" />
-            <span className="mx-auto h-[1px] w-2/3 animate-pulse bg-[linear-gradient(90deg,transparent,rgba(216_180_119_0.18),transparent)]" />
+          <div className="mt-5 flex w-full flex-col gap-2">
+            <span className="h-[1px] w-full animate-pulse bg-[linear-gradient(90deg,transparent,var(--c-216-180-119-28),transparent)]" />
+            <span className="mx-auto h-[1px] w-2/3 animate-pulse bg-[linear-gradient(90deg,transparent,var(--c-216-180-119-18),transparent)]" />
           </div>
         </div>
       </div>
@@ -107,8 +107,8 @@ const ShareStatusOverlay = ({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(10_21_18_0.78)] px-5 backdrop-blur-[5px]">
-      <div className="noel-glass w-full max-w-[23rem] rounded-2xl px-6 py-7 text-center">
+    <div className="noel-scrim fixed inset-0 z-40 flex items-center justify-center px-5">
+      <div className="noel-glass w-full max-w-[23rem] rounded-2xl py-7 px-6 text-center">
         <p className="noel-eyebrow">WINTER LETTER</p>
         <h2 className="noel-title mt-3 text-[22px] leading-snug tracking-[0.06em]">
           {title}

@@ -157,7 +157,7 @@ const ShareDialog = ({
   const modeRow = (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--noel-gold-line)] pt-3">
       <div className="min-w-0">
-        <p className="text-[9.5px] tracking-[0.3em] text-[rgba(216_180_119_0.5)]">
+        <p className="text-[9.5px] tracking-[0.3em] text-[var(--c-216-180-119-50)]">
           当前分享模式
         </p>
         <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--noel-ivory-soft)]">
@@ -170,7 +170,7 @@ const ShareDialog = ({
         type="button"
         variant="ghost"
         onClick={onOpenManager}
-        className="h-8 shrink-0 rounded-full px-2.5 text-[11px] text-[rgba(216_180_119_0.72)] transition-colors duration-[220ms] hover:bg-[var(--noel-gold-wash)] hover:text-[var(--noel-gold-hi)]"
+        className="h-8 shrink-0 rounded-full px-2.5 text-[11px] text-[var(--c-216-180-119-72)] transition-colors duration-[220ms] hover:bg-[var(--noel-gold-wash)] hover:text-[var(--noel-gold-hi)]"
       >
         <Settings2 className="mr-1 size-3.5" />
         分享管理
@@ -221,7 +221,7 @@ const ShareDialog = ({
           </DialogHeader>
 
           <div className="space-y-3">
-            <div className="flex items-center justify-between text-[10px] tracking-[0.22em] text-[rgba(216_180_119_0.62)]">
+            <div className="flex items-center justify-between text-[10px] tracking-[0.22em] text-[var(--c-216-180-119-62)]">
               <span>相册里的照片</span>
               <span className="tabular-nums text-[var(--noel-ivory-faint)]">
                 {photos.length} / {SHARE_MAX_PHOTOS}
@@ -233,7 +233,7 @@ const ShareDialog = ({
           <div className="noel-panel-soft rounded-xl px-3.5 py-3">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[9.5px] tracking-[0.3em] text-[rgba(216_180_119_0.5)]">
+                <p className="text-[9.5px] tracking-[0.3em] text-[var(--c-216-180-119-50)]">
                   随链接一起寄出的一封信
                 </p>
                 {letter ? (
@@ -267,7 +267,7 @@ const ShareDialog = ({
             <div className="space-y-2.5">
               {kindSwitch}
               {modeRow}
-              <div className="flex items-center justify-between text-[10px] tracking-[0.22em] text-[rgba(216_180_119_0.62)]">
+              <div className="flex items-center justify-between text-[10px] tracking-[0.22em] text-[var(--c-216-180-119-62)]">
                 <span>分享链接</span>
                 <span className="text-[var(--noel-danger)]">已删除</span>
               </div>
@@ -281,7 +281,7 @@ const ShareDialog = ({
               />
               <p
                 role="status"
-                className="rounded-lg border border-[rgba(224_160_138_0.2)] bg-[rgba(224_160_138_0.07)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--noel-danger)]"
+                className="rounded-lg border border-[var(--c-224-160-138-20)] bg-[var(--c-224-160-138-7)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--noel-danger)]"
               >
                 分享已删除，服务器上的照片和信件已清理。
               </p>
@@ -302,7 +302,7 @@ const ShareDialog = ({
             </div>
           ) : shareRecord ? (
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-[10px] tracking-[0.22em] text-[rgba(216_180_119_0.62)]">
+              <div className="flex items-center justify-between text-[10px] tracking-[0.22em] text-[var(--c-216-180-119-62)]">
                 <span>分享链接</span>
                 <span className="text-[var(--noel-ivory-faint)]">7 天后失效</span>
               </div>
@@ -383,7 +383,7 @@ const ShareDialog = ({
                       : '生成分享链接'}
                 </Button>
                 {shareRecord && hasPendingChanges ? (
-                  <p className="text-[11px] text-[rgba(216_180_119_0.6)]">
+                  <p className="text-[11px] text-[var(--c-216-180-119-60)]">
                     相册有变化，更新后链接不变。
                   </p>
                 ) : null}
@@ -437,7 +437,7 @@ const ShareDialog = ({
               type="button"
               disabled={deleting}
               onClick={() => void handleConfirmDelete()}
-              className="h-10 rounded-full border border-[rgba(224_160_138_0.4)] bg-[rgba(224_160_138_0.14)] text-[12px] text-[var(--noel-danger)] transition-colors duration-[220ms] hover:bg-[rgba(224_160_138_0.22)]"
+              className="h-10 rounded-full border border-[var(--c-224-160-138-40)] bg-[var(--c-224-160-138-14)] text-[12px] text-[var(--noel-danger)] transition-colors duration-[220ms] hover:bg-[var(--c-224-160-138-22)]"
             >
               {deleting ? '删除中…' : '确认删除'}
             </Button>

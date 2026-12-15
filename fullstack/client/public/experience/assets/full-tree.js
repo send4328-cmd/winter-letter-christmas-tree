@@ -383,7 +383,7 @@ const colorFamilies = [
 function makeSeeds() {
   const random = seededRandom(56829);
   const position = [], group = [], character = [], color = [];
-  const count = typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches ? 12700 : 18400;
+  const count = typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches ? 14100 : 20400;
   const knots = Array.from({length: laneCount}, () => Array.from({length: 22}, (_, k) => ({
     lag: k === 0 ? -.042 : .045 + 1.47 * (k/21)**1.65 + .055 * (random()-.5),
     phase: random() * Math.PI * 2,
@@ -831,7 +831,8 @@ function scatterCrown(random, compact) {
   }
   for (const [tier, {h,inner}] of layers.entries()) {
     const level = -2.60 + 6.34*h;
-    const radius = 3.04 * (1-h)**.81 + .028;
+    // 树冠到树腰的收缩曲线加一段很轻的腰线，避免直线收拢的圆锥感。
+    const radius = 3.045 * (1-h)**.795 + .045*Math.sin(Math.PI*h)*(1-h)**.6 + .028;
     const branches = Math.round(inner ? 10.5-4.5*h : 13.7-6.8*h);
     const rotation = tier*2.39996 + random()*.52;
     const eccentricity=inner ? .12*radius : 0;
@@ -844,7 +845,7 @@ function scatterCrown(random, compact) {
       const sag = (.10 + (inner ? .44 : .60)*(1-h))*(.85+.36*random());
       const sweep = extent*(random()-.5)*.68;
       const curl = random()*TAU;
-      const winding = (inner ? .84 : 1.18) + .35*Math.sin(curl);
+      const winding = (inner ? .92 : 1.34) + .35*Math.sin(curl);
       const exposure = inner ? -.16+.41*random() : .68+.51*random();
       boughs.push({angle,extent,rootY,sag,sweep,curl,winding,originX,originZ,h,inner});
       const pockets = h>.9 ? 2 : 3 + Number(random()>.57);
@@ -1043,7 +1044,7 @@ const stardustVertex = /* glsl */ `
     p.y += uBeat*grow*beatPick*(.09+.15*fract(seed*9.71));
 
     float depth=smoothstep(-1.82,1.87,position.z);
-    float cloudShade=.30+.78*depth;
+    float cloudShade=.27+.81*depth;
     float cluster=.5+.5*sin(phase*2.+position.y*1.3+position.x*.8);
     float flicker=.92+.08*sin(phase*3.+seed*7.+uTime*(.73+.67*seed));
     float bright=step(.5,kind);
@@ -1056,6 +1057,13 @@ const stardustVertex = /* glsl */ `
     vec3 silver=mix(vec3(.26,.37,.49),vec3(.49,.54,.66),depth*edge);
     silver=mix(silver,vec3(.36,.30,.57),.41*smoothstep(.68,.93,interference));
     vec3 color=mix(mix(mix(mist,clear,bright),jewel,gem),silver,fiber);
+    // 掺入约 15% 暖金粒子，与香槟金令牌呼应，避免整棵偏冷白。
+    float goldPick=smoothstep(.848,.958,fract(seed*7.31+.37))*(1.-.55*fiber);
+    // 树冠与轮廓再补一层更淡的暖金，让边缘不是一片冷白
+    float rimGold=smoothstep(.60,.93,edge)*smoothstep(.28,.82,grow)*.26*(1.-fiber);
+    goldPick=min(1.,goldPick+rimGold);
+    vec3 goldInk=mix(vec3(.41,.30,.14),vec3(1.02,.85,.56),.28+.72*edge);
+    color=mix(color,goldInk*(.66+.34*aStar.w),goldPick*mix(.42,.78,bright));
     float breathing= .5+.5*cos(phase*2.+uTime*.82 - dot(position,tangent)*4.);
     float localLight=1.+bright*.34*pow(breathing,6.)+aTraveler*.48;
     float fiberLight=pow(.5+.5*cos(phase-uTime*1.25+dot(position,tangent)*5.),12.);
@@ -1080,8 +1088,8 @@ const stardustVertex = /* glsl */ `
     px=mix(px,2.76+1.07*seed+.34*fiberLight,fiber);
     float viewScale=clamp(sqrt(uScreenHeight/(780.*uPixelRatio)),.87,1.29);
     vec4 view=modelViewMatrix*vec4(p,1.);
-    float viewDepth=projectionMatrix[3][3]<.5 ? clamp(15./max(2.,-view.z),.78,1.30) : 1.;
-    gl_PointSize=max(1.,px*uPixelRatio*viewScale*viewDepth*(.78+.22*grow+.21*crest)*(1.+burst*.28)*(1.+uBeat*.45*beatPick));
+    float viewDepth=projectionMatrix[3][3]<.5 ? clamp(15./max(2.,-view.z),.70,1.40) : 1.;
+    gl_PointSize=max(1.,px*uPixelRatio*viewScale*viewDepth*mix(.80,1.16,depth)*(.78+.22*grow+.21*crest)*(1.+burst*.28)*(1.+uBeat*.06*beatPick));
     gl_Position=projectionMatrix*view;
   }
 `;
@@ -1349,7 +1357,9 @@ function createGrove(scene) {
         if(r2>1.) discard;
         float core=exp(-r2*5.2);
         float halo=exp(-r2*2.2)*.30;
-        gl_FragColor=vec4(vColor*(.72+.55*core), (core*.75+halo)*vAlpha);
+        // 树顶大星补一小段十字光芒，亮度很低，只在中心附近出现
+        float flare=step(1.5,vKind)*(1.-smoothstep(.015,.06,min(abs(d.x),abs(d.y))))*(1.-smoothstep(.30,.95,length(d)));
+        gl_FragColor=vec4(vColor*(.72+.55*core+flare*.65), (core*.75+halo+flare*.55)*vAlpha);
       }`
   });
   const cloud = particleCloud(geometry, material, 12, 'Distant pines');
@@ -1678,7 +1688,9 @@ function createSnowfall(scene) {
   const random=seededRandom(0x5eed5);
   const span=(a,b)=>a+(b-a)*random();
   const layers=[
-    {count:2400,size:[1.2,2.6],fall:[.32,.68],sway:[.18,.6],crystal:.10,alpha:.62,blur:0,
+    {count:2100,size:[1.5,3.2],fall:[.16,.38],sway:[.22,.72],crystal:.04,alpha:.52,blur:0,
+      box:[126,54,82],z:-46,order:-3},
+    {count:2400,size:[1.7,3.4],fall:[.32,.68],sway:[.18,.6],crystal:.10,alpha:.72,blur:0,
       box:[110,48,70],z:-34,order:-2},
     {count:1700,size:[2.0,4.6],fall:[.8,1.6],sway:[.35,1.0],crystal:.46,alpha:.88,blur:0,
       box:[54,36,38],z:-7,order:4},
@@ -2083,7 +2095,8 @@ function createSummit(scene) {
         float radius=length(position.xy);
         float fold=smoothstep(touch,touch+.25+.13*radius/.40,uTime);
         // 星形随鼓点轻轻呼吸：以星心为中心放大，树顶的光点也跟着亮一下。
-        float starPulse=1.+.55*uAccent;
+        // 星形随鼓点轻轻呼吸，并额外带一点与音乐无关的慢脉动。
+        float starPulse=1.+.46*uAccent+.05*sin(uTime*.85);
         // 星形始终朝向相机，视角转到任何方向都还是完整的五角星。
         vec3 camRight=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
         vec3 camUp=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
@@ -2125,7 +2138,12 @@ function createSummit(scene) {
         vec2 p=2.*gl_PointCoord-1.;
         float r2=dot(p,p);
         if(r2>=1.) discard;
-        float profile=mix(1.-smoothstep(.06,1.,r2),exp(-4.2*r2)*(1.-smoothstep(.65,1.,r2)),vHalo);
+        float profile=1.-smoothstep(.06,1.,r2);
+        if(vHalo>.5){
+          // 顶星多吃一圈极淡的光环，让星芒边缘更精致。
+          profile=mix(profile,exp(-4.2*r2)*(1.-smoothstep(.65,1.,r2)),vHalo);
+          profile=min(1.,profile+exp(-pow((r2-.58)/.16,2.))*.14*vHalo);
+        }
         gl_FragColor=vec4(vColor,profile*vAlpha);
       }`
   });

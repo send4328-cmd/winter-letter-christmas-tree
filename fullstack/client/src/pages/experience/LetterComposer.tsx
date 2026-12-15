@@ -106,7 +106,7 @@ const LetterComposer = ({
   return (
     <motion.section
       aria-label="写一封信"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(10_21_18_0.66)] px-3 py-4 backdrop-blur-[3px] sm:px-6 sm:py-8"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--c-10-21-18-66)] py-4 px-3 backdrop-blur-[3px] sm:px-6 sm:py-8"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -121,7 +121,7 @@ const LetterComposer = ({
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_at_50%_0%,rgba(216_180_119_0.14),transparent_72%)]"
+          className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_at_50%_0%,var(--c-216-180-119-14),transparent_72%)]"
         />
 
         <header className="relative shrink-0 px-5 pb-1 pt-5 sm:px-7 sm:pt-6">
@@ -242,7 +242,7 @@ const LetterComposer = ({
               </div>
             </div>
 
-            <div className="noel-divider relative shrink-0 bg-[rgba(6_16_13_0.6)] px-5 py-3.5 sm:px-7">
+            <div className="noel-divider relative shrink-0 bg-[var(--c-6-16-13-60)] px-5 py-3.5 sm:px-7">
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
@@ -256,7 +256,7 @@ const LetterComposer = ({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="h-10 rounded-full px-3 text-[11.5px] text-[var(--noel-ivory-faint)] transition-colors duration-[220ms] hover:bg-[rgba(224_160_138_0.1)] hover:text-[var(--noel-danger)]"
+                    className="h-10 rounded-full px-3 text-[11.5px] text-[var(--noel-ivory-faint)] transition-colors duration-[220ms] hover:bg-[var(--c-224-160-138-10)] hover:text-[var(--noel-danger)]"
                     onClick={() => setDeleteOpen(true)}
                   >
                     <Trash2 className="mr-1 h-3.5 w-3.5" />
@@ -295,7 +295,7 @@ const LetterComposer = ({
               取消
             </AlertDialogCancel>
             <AlertDialogAction
-              className="h-10 rounded-full border border-[rgba(224_160_138_0.4)] bg-[rgba(224_160_138_0.14)] text-[12px] text-[var(--noel-danger)] transition-colors duration-[220ms] hover:bg-[rgba(224_160_138_0.22)]"
+              className="h-10 rounded-full border border-[var(--c-224-160-138-40)] bg-[var(--c-224-160-138-14)] text-[12px] text-[var(--noel-danger)] transition-colors duration-[220ms] hover:bg-[var(--c-224-160-138-22)]"
               onClick={() => {
                 setDeleteOpen(false);
                 onDelete();

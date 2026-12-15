@@ -14,19 +14,67 @@ interface LetterExperienceProps {
   onAccept: () => void;
 }
 
+// 20 颗金屑：大小 1.5~4px，各自带一点横向摆幅，出现与消散都不齐平。
 const GOLD_DUST = [
-  { x: -132, y: -74, delay: 0, size: 3 },
-  { x: -96, y: 26, delay: 0.12, size: 2 },
-  { x: -64, y: -96, delay: 0.26, size: 2.5 },
-  { x: -28, y: 54, delay: 0.08, size: 2 },
-  { x: 12, y: -88, delay: 0.34, size: 3 },
-  { x: 46, y: 42, delay: 0.18, size: 2 },
-  { x: 84, y: -64, delay: 0.42, size: 2.5 },
-  { x: 118, y: 18, delay: 0.06, size: 2 },
-  { x: 138, y: -100, delay: 0.3, size: 3 },
-  { x: -118, y: 84, delay: 0.22, size: 2 },
-  { x: 66, y: 96, delay: 0.38, size: 2.5 },
-  { x: -6, y: 112, delay: 0.48, size: 2 },
+  { x: -138, y: -78, delay: 0, size: 2.4, sway: 10 },
+  { x: -112, y: 8, delay: 0.1, size: 3.6, sway: -8 },
+  { x: -88, y: -98, delay: 0.22, size: 1.8, sway: 12 },
+  { x: -62, y: 40, delay: 0.06, size: 2.2, sway: -10 },
+  { x: -36, y: -86, delay: 0.3, size: 2.8, sway: 9 },
+  { x: -14, y: 62, delay: 0.16, size: 1.6, sway: -7 },
+  { x: 10, y: -104, delay: 0.38, size: 2, sway: 11 },
+  { x: 32, y: 22, delay: 0.04, size: 3.2, sway: -12 },
+  { x: 56, y: -72, delay: 0.26, size: 2.6, sway: 8 },
+  { x: 74, y: 58, delay: 0.44, size: 1.7, sway: -9 },
+  { x: 96, y: -96, delay: 0.12, size: 3.8, sway: 10 },
+  { x: 118, y: 12, delay: 0.34, size: 2.1, sway: -11 },
+  { x: 140, y: -62, delay: 0.2, size: 2.9, sway: 7 },
+  { x: 128, y: 84, delay: 0.48, size: 1.9, sway: -8 },
+  { x: 88, y: 104, delay: 0.28, size: 2.5, sway: 9 },
+  { x: 44, y: 96, delay: 0.42, size: 1.5, sway: -6 },
+  { x: 4, y: 116, delay: 0.08, size: 2.3, sway: 8 },
+  { x: -42, y: 108, delay: 0.36, size: 1.6, sway: -10 },
+  { x: -96, y: 96, delay: 0.24, size: 2.7, sway: 9 },
+  { x: -142, y: 46, delay: 0.18, size: 2, sway: -7 },
+];
+
+// 蜡封外缘：20 个点近似手工压出的不规则圆，避免正圆的塑料感。
+const WAX_BLOB =
+  'polygon(50% 1%, 63% 4%, 74% 2%, 84% 12%, 93% 22%, 97% 36%, 93% 47%, ' +
+  '99% 57%, 94% 69%, 85% 78%, 73% 89%, 61% 96%, 48% 99%, 35% 94%, ' +
+  '24% 90%, 15% 79%, 7% 69%, 2% 57%, 4% 45%, 1% 33%, 9% 21%, 20% 11%, ' +
+  '33% 5%, 43% 3%)';
+
+// 裂开的两半沿同一道锯齿分界，拼起来仍是一枚完整的蜡封。
+const WAX_SPLIT = {
+  left:
+    'polygon(0 0, 54% 0, 47% 14%, 55% 27%, 46% 40%, 54% 53%, 46% 66%, ' +
+    '55% 79%, 47% 92%, 53% 100%, 0 100%)',
+  right:
+    'polygon(54% 0, 100% 0, 100% 100%, 53% 100%, 47% 92%, 55% 79%, ' +
+    '46% 66%, 54% 53%, 46% 40%, 55% 27%, 47% 14%)',
+};
+
+// 两半先各自翘起一点，再向两侧滑落；右半延后 70ms，避免像一整块被推开。
+const WAX_HALVES = [
+  {
+    side: 'left' as const,
+    clip: WAX_SPLIT.left,
+    x: -26,
+    y: -16,
+    r: -19,
+    tilt: 13,
+    delay: 0,
+  },
+  {
+    side: 'right' as const,
+    clip: WAX_SPLIT.right,
+    x: 26,
+    y: -11,
+    r: 17,
+    tilt: -11,
+    delay: 0.07,
+  },
 ];
 
 const formatToday = (): string => {
@@ -36,6 +84,8 @@ const formatToday = (): string => {
   return `${now.getFullYear()}.${month}.${day}`;
 };
 
+const PINE_NEEDLES = [0, 1, 2, 3, 4];
+
 const PineSprig = ({ className }: { className?: string }) => (
   <svg
     aria-hidden="true"
@@ -43,17 +93,108 @@ const PineSprig = ({ className }: { className?: string }) => (
     fill="none"
     className={className}
     stroke="currentColor"
-    strokeWidth="1"
+    strokeWidth="1.6"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M13 51C25 41 37 29 50 13" />
+    {PINE_NEEDLES.map(index => {
+      const from = 18 + index * 7;
+      const at = 46 - index * 7;
+      return (
+        <g key={index} opacity={0.95 - index * 0.1}>
+          <path d={`M${from} ${at}l-9-4`} />
+          <path d={`M${from} ${at}l-5-9`} />
+          <path d={`M${from + 3} ${at - 3}l8-3`} />
+        </g>
+      );
+    })}
+  </svg>
+);
+
+const SmallStar = ({ className }: { className?: string }) => (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 16 16"
+    fill="none"
+    className={className}
+    stroke="currentColor"
+    strokeWidth="0.8"
     strokeLinecap="round"
   >
-    <path d="M8 56C20 46 34 34 46 18" opacity="0.9" />
-    <path d="M17 47c6-1 11-4 14-9-6 1-11 4-14 9Z" />
-    <path d="M25 39c6-1 11-4 14-9-6 1-11 4-14 9Z" />
-    <path d="M33 31c6-1 11-4 14-9-6 1-11 4-14 9Z" />
-    <path d="M22 43c-6-1-10-4-12-9 6 1 10 4 12 9Z" />
-    <path d="M30 35c-6-1-10-4-12-9 6 1 10 4 12 9Z" />
-    <path d="M38 27c-6-1-10-4-12-9 6 1 10 4 12 9Z" />
-    <path d="M46 18c-4-2-6-5-6-9 4 2 6 5 6 9Z" />
+    <path d="M8 1.4v13.2M1.4 8h13.2" />
+    <path d="M3.4 3.4l3.1 3.1M9.5 9.5l3.1 3.1M12.6 3.4L9.5 6.5M6.5 9.5l-3.1 3.1" opacity="0.55" />
+  </svg>
+);
+
+// 火漆中心压印：六瓣雪花，主臂穿过中心连成一朵，臂上再分短枝。
+const WaxSnowflake = ({ className }: { className?: string }) => (
+  <svg aria-hidden="true" viewBox="0 0 40 40" fill="none" className={className}>
+    {[0, 60, 120].map(angle => (
+      <g key={angle} transform={`rotate(${angle} 20 20)`}>
+        <path
+          d="M20 5.4v29.2"
+          stroke="rgba(255,240,222,0.95)"
+          strokeWidth="1.15"
+          strokeLinecap="round"
+        />
+        <path
+          d="M20 11.2l-3.5 3.5M20 11.2l3.5 3.5M20 28.8l-3.5-3.5M20 28.8l3.5 3.5"
+          stroke="rgba(255,242,228,0.84)"
+          strokeWidth="0.85"
+          strokeLinecap="round"
+        />
+        <path
+          d="M20 17.4l-2.2 2.2M20 17.4l2.2 2.2"
+          stroke="rgba(255,246,232,0.6)"
+          strokeWidth="0.7"
+          strokeLinecap="round"
+        />
+      </g>
+    ))}
+    <circle cx="20" cy="20" r="2.4" stroke="rgba(255,246,232,0.88)" strokeWidth="0.85" />
+    <circle cx="20" cy="20" r="0.95" fill="rgba(255,246,232,0.82)" />
+  </svg>
+);
+
+// 一小枝冬青：两片尖叶 + 三颗果，线色与松枝同源。
+const HollySprig = ({ className }: { className?: string }) => (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 48 48"
+    fill="none"
+    className={className}
+    stroke="currentColor"
+    strokeWidth="1.15"
+    strokeLinejoin="round"
+    strokeLinecap="round"
+  >
+    <path d="M23.4 25.6C17.6 24.4 13 20.4 11 13.6c6.2-.6 11.2 2 13.4 8 2.2-6 7.2-8.6 13.4-8-2 6.8-6.6 10.8-12.4 12" />
+    <path d="M23.4 25.6c.4 4.2-1.2 7.4-4.8 9.6.6-4 2.4-7.2 4.8-9.6" opacity="0.72" />
+    <circle cx="17.4" cy="31.2" r="2.5" fill="currentColor" stroke="none" />
+    <circle cx="24.6" cy="33.6" r="2.1" fill="currentColor" stroke="none" opacity="0.92" />
+    <circle cx="30.2" cy="29.4" r="1.8" fill="currentColor" stroke="none" opacity="0.84" />
+  </svg>
+);
+
+// 信纸角落的水印雪花：六条主臂 + 三对侧枝，只用细线，透明度压在 .07。
+const SnowWatermark = ({ className }: { className?: string }) => (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 120 120"
+    fill="none"
+    className={className}
+    stroke="currentColor"
+    strokeWidth="0.7"
+    strokeLinecap="round"
+  >
+    {[0, 60, 120].map(angle => (
+      <g key={angle} transform={`rotate(${angle} 60 60)`}>
+        <path d="M60 8v104" />
+        <path d="M60 26l-9 9M60 26l9 9M60 42l-7 7M60 42l7 7M60 58l-5 5M60 58l5 5" />
+        <path d="M60 94l-9-9M60 94l9-9M60 78l-7-7M60 78l7-7" />
+      </g>
+    ))}
   </svg>
 );
 
@@ -64,8 +205,8 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
   const [dateLabel] = useState(formatToday);
 
   useEffect(() => {
-    const openTimer = window.setTimeout(() => setOpened(true), 340);
-    const revealTimer = window.setTimeout(() => setRevealed(true), 1900);
+    const openTimer = window.setTimeout(() => setOpened(true), 260);
+    const revealTimer = window.setTimeout(() => setRevealed(true), 1650);
     return () => {
       window.clearTimeout(openTimer);
       window.clearTimeout(revealTimer);
@@ -74,32 +215,39 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
 
   useEffect(() => {
     if (!leaving) return;
-    const timer = window.setTimeout(onAccept, 680);
+    const timer = window.setTimeout(onAccept, 260);
     return () => window.clearTimeout(timer);
   }, [leaving, onAccept]);
 
   return (
     <motion.section
       aria-label="冬日来信"
-      className="fixed inset-0 z-[45] flex flex-col overflow-hidden bg-[var(--noel-ink)] px-4 py-6 text-[var(--noel-ivory)] sm:px-6"
+      className="fixed inset-0 z-[45] flex items-center justify-center px-4 py-6 text-[var(--noel-ivory)]"
       initial={{ opacity: 0 }}
       animate={{ opacity: leaving ? 0 : 1 }}
-      transition={{ duration: leaving ? 0.6 : 0.9, ease: 'easeInOut' }}
+      transition={{ duration: 0.28, ease: 'easeOut' }}
     >
+      {/* 柔和暗化 + 景深：圣诞树与极光仍透在背后，不做不透明墨绿底 */}
+      <div aria-hidden="true" className="noel-scrim absolute inset-0" />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_16%,rgba(216_180_119_0.16),transparent_48%),radial-gradient(circle_at_50%_92%,rgba(158_179_165_0.10),transparent_58%)]"
+        className="noel-vignette pointer-events-none absolute inset-0"
       />
 
-      <div className="relative mx-auto flex min-h-0 w-full max-w-[34rem] flex-1 flex-col items-center justify-center">
+      <motion.div
+        className="relative z-10 flex w-full max-w-[min(92vw,35rem)] flex-col items-center"
+        initial={{ opacity: 0, scale: 0.96 }}
+        animate={{ opacity: leaving ? 0 : 1, scale: leaving ? 0.975 : 1 }}
+        transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
+      >
         <motion.header
-          className="mb-5 text-center"
+          className="mb-4 text-center sm:mb-5"
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: revealed ? 0 : 1, y: revealed ? -6 : 0 }}
           transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
         >
           <p className="noel-eyebrow">A LETTER IN THE AURORA</p>
-          <h2 className="noel-title mt-2 text-[19px] tracking-[0.14em] text-[var(--noel-gold-hi)] sm:text-[21px]">
+          <h2 className="noel-title mt-2 text-[clamp(15.5px,3.9vw,18.5px)] tracking-[0.14em] text-[var(--noel-gold-hi)]">
             一封冬日来信
           </h2>
         </motion.header>
@@ -108,97 +256,138 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
           {/* 信封 */}
           <motion.div
             aria-hidden="true"
-            className="relative w-[min(86vw,26rem)]"
+            className="relative w-full"
             initial={false}
             animate={{
-              opacity: revealed ? 0 : 1,
-              scale: revealed ? 0.92 : 1,
-              y: revealed ? 26 : 0,
+              opacity: revealed ? 0 : opened ? 0 : 1,
+              scale: revealed ? 0.93 : opened ? 0.97 : 1,
+              y: revealed ? 24 : opened ? 14 : 0,
             }}
-            transition={{ duration: 0.9, ease: [0.23, 1, 0.32, 1] }}
+            transition={{
+              opacity: { duration: 0.42, delay: opened ? 0.4 : 0, ease: 'easeInOut' },
+              scale: { duration: 0.85, delay: opened ? 0.4 : 0, ease: [0.23, 1, 0.32, 1] },
+              y: { duration: 0.85, delay: opened ? 0.4 : 0, ease: [0.23, 1, 0.32, 1] },
+            }}
           >
             <div className="relative aspect-[3/2]">
-              <div className="absolute inset-0 rounded-[12px] border border-[rgba(216_180_119_0.62)] bg-[linear-gradient(158deg,#f9f1dd,#ecdfc0_52%,#dccdaa)] shadow-[0_30px_70px_rgba(0_0_0_0.62),inset_0_0_0_1px_rgba(255_255_255_0.5),inset_0_1px_0_rgba(255_255_255_0.86)]" />
+              <div className="absolute inset-0 rounded-[12px] border border-[var(--c-216-180-119-62)] bg-[linear-gradient(158deg,#f7eddb,#eadfc4_52%,#d8caa9)] shadow-[0_30px_70px_var(--c-0-0-0-62),inset_0_0_0_1px_var(--c-255-255-255-50),inset_0_1px_0_var(--c-255-255-255-86)]" />
 
-              <div className="pointer-events-none absolute inset-0 rounded-[12px] bg-[repeating-linear-gradient(0deg,rgba(120_96_62_0.045)_0px,rgba(120_96_62_0.045)_1px,transparent_1px,transparent_3px)]" />
+              {/* 内缩 3px 的烫金细线，像卡纸压出的一道暖金边 */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-[3px] rounded-[10px] border border-[var(--c-216-180-119-46)]"
+              />
+
+              <div className="pointer-events-none absolute inset-0 rounded-[12px] bg-[repeating-linear-gradient(0deg,var(--c-120-96-62-2)_0px,var(--c-120-96-62-2)_1px,transparent_1px,transparent_5px)]" />
 
               <svg
                 aria-hidden="true"
                 viewBox="0 0 300 200"
                 preserveAspectRatio="none"
-                className="absolute inset-0 h-full w-full text-[rgba(126_100_62_0.42)]"
+                className="absolute inset-0 h-full w-full text-[var(--c-126-100-62-26)]"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1"
+                strokeWidth="0.7"
               >
                 <path d="M0 6 L150 108 L300 6" />
                 <path d="M0 194 L150 112 L300 194" opacity="0.68" />
               </svg>
 
-              <PineSprig className="absolute bottom-2 left-2 h-12 w-12 text-[rgba(74_92_60_0.72)]" />
-              <span className="noel-paper-serif absolute bottom-[13%] left-1/2 -translate-x-1/2 text-[8.5px] tracking-[0.36em] text-[rgba(126_100_62_0.46)]">
+              {/* 角落松枝与细线星雪，克制的金线装饰 */}
+              <PineSprig className="absolute bottom-1 left-1 h-[70px] w-[70px] rotate-[4deg] text-[var(--noel-gold-emboss)] opacity-[.62]" />
+              <PineSprig className="absolute right-1 top-1 h-[58px] w-[58px] rotate-[184deg] text-[var(--noel-gold-emboss)] opacity-[.46]" />
+              <SmallStar className="absolute right-4 top-[36%] h-3.5 w-3.5 text-[var(--noel-gold-emboss)] opacity-[.5]" />
+              <SnowWatermark className="absolute bottom-3 right-3 h-10 w-10 text-[var(--noel-gold-emboss)] opacity-[.3]" />
+              <SmallStar className="absolute bottom-[30%] left-4 h-3 w-3 text-[var(--noel-gold-emboss)] opacity-[.42]" />
+              <HollySprig className="pointer-events-none absolute left-1/2 top-1/2 h-[32px] w-[32px] translate-x-[38px] translate-y-[28px] rotate-[8deg] text-[var(--noel-gold-emboss)] opacity-[.92]" />
+
+              <span className="noel-paper-serif absolute bottom-[11.5%] left-1/2 -translate-x-1/2 pl-[0.44em] text-[8px] tracking-[0.44em] text-[var(--c-126-100-62-48)]">
                 OPEN ME
               </span>
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 40 40"
-                className="absolute bottom-3 right-3 h-7 w-7 text-[rgba(120_96_62_0.42)]"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1"
-                strokeLinecap="round"
-              >
-                <path d="M20 5v30M5 20h30M10 10l20 20M30 10 10 30" />
-              </svg>
 
               {/* 封盖：沿上折线 3D 翻开 */}
               <motion.div
-                className="absolute inset-x-0 top-0 h-1/2 origin-top overflow-hidden rounded-t-[10px] bg-[linear-gradient(180deg,#fbf4e3,#ecdfc0)] shadow-[0_10px_22px_rgba(60_44_20_0.22)]"
+                className="absolute inset-x-0 top-0 h-1/2 origin-top overflow-hidden rounded-t-[10px] bg-[linear-gradient(180deg,#f9f1e0,#e9ddc1)] shadow-[0_10px_22px_var(--c-60-44-20-22)]"
                 style={{
                   clipPath: 'polygon(0 0, 100% 0, 50% 100%)',
                   transformPerspective: 1100,
                   transformStyle: 'preserve-3d',
+                  backfaceVisibility: 'hidden',
                 }}
                 initial={{ rotateX: 0 }}
-                animate={{ rotateX: opened ? -178 : 0 }}
-                transition={{ duration: 0.95, delay: 0.2, ease: [0.42, 0, 0.2, 1] }}
+                animate={{ rotateX: opened ? -180 : 0 }}
+                transition={{ duration: 0.95, delay: 0.12, ease: [0.4, 0, 0.25, 1] }}
               >
-                <div className="absolute inset-x-0 top-0 h-[1px] bg-[rgba(255_255_255_0.7)]" />
+                <div className="absolute inset-x-0 top-0 h-[1px] bg-[var(--c-255-255-255-70)]" />
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  className="absolute inset-0 h-full w-full"
+                >
+                  <path
+                    d="M0.4 0.4L50 99.2L99.6 0.4"
+                    fill="none"
+                    stroke="rgba(148,118,72,0.34)"
+                    strokeWidth="0.5"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
               </motion.div>
 
-              {/* 火漆印：裂成两半移开 */}
-              <div className="pointer-events-none absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 [filter:drop-shadow(0_6px_12px_rgba(0_0_0_0.45))]">
-                {[
-                  { side: 'left' as const, clip: 'inset(0 50% 0 0)', x: -16, r: -14 },
-                  { side: 'right' as const, clip: 'inset(0 0 0 50%)', x: 16, r: 14 },
-                ].map(half => (
+              {/* 火漆印：真蜡质感 + 锯齿裂缝 + 浮雕雪花，开启时裂成两半散开 */}
+              <div className="pointer-events-none absolute left-1/2 top-1/2 h-[88px] w-[88px] -translate-x-1/2 -translate-y-1/2 [filter:drop-shadow(0_5px_10px_var(--c-38-12-12-50))_drop-shadow(0_10px_18px_var(--c-0-0-0-34))]">
+                {WAX_HALVES.map(half => (
                   <motion.div
                     key={half.side}
-                    className="absolute inset-0 rounded-full border border-[rgba(230_207_164_0.55)] bg-[radial-gradient(circle_at_34%_28%,#a8494e,#7d2f36_58%,#5b2127)] shadow-[inset_0_1px_2px_rgba(255_255_255_0.26),inset_0_-2px_6px_rgba(0_0_0_0.35)]"
-                    style={{ clipPath: half.clip }}
+                    className="absolute inset-0"
+                    style={{ clipPath: half.clip, transformPerspective: 900 }}
                     initial={false}
                     animate={{
                       opacity: opened ? 0 : 1,
-                      x: opened ? half.x : 0,
-                      rotate: opened ? half.r : 0,
-                      scale: opened ? 0.9 : 1,
+                      rotateX: opened ? [0, half.tilt, half.tilt * 0.35] : 0,
+                      x: opened ? [0, half.x * 0.16, half.x] : 0,
+                      y: opened ? [0, -5, half.y] : 0,
+                      rotate: opened ? [0, half.r * 0.3, half.r] : 0,
+                      scale: opened ? [1, 1.03, 0.92] : 1,
                     }}
-                    transition={{ duration: 0.7, delay: opened ? 0.18 : 0, ease: 'easeOut' }}
-                  />
-                ))}
-                <span className="absolute inset-0 grid place-items-center">
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    className="h-6 w-6 text-[rgba(240_220_186_0.72)] drop-shadow-[0_0_6px_rgba(216_180_119_0.35)]"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1"
-                    strokeLinecap="round"
+                    transition={{
+                      rotateX: { duration: 0.95, delay: opened ? half.delay : 0, times: [0, 0.3, 1], ease: [0.32, 0.72, 0.24, 1] },
+                      x: { duration: 0.95, delay: opened ? half.delay : 0, times: [0, 0.3, 1], ease: [0.32, 0.72, 0.24, 1] },
+                      y: { duration: 0.95, delay: opened ? half.delay : 0, times: [0, 0.3, 1], ease: [0.32, 0.72, 0.24, 1] },
+                      rotate: { duration: 0.95, delay: opened ? half.delay : 0, times: [0, 0.3, 1], ease: [0.32, 0.72, 0.24, 1] },
+                      scale: { duration: 0.95, delay: opened ? half.delay : 0, times: [0, 0.3, 1], ease: [0.32, 0.72, 0.24, 1] },
+                      opacity: { duration: 0.3, delay: opened ? 0.6 + half.delay : 0, ease: 'easeIn' },
+                    }}
                   >
-                    <path d="M12 4.5v15M4.5 12h15M6.8 6.8l10.4 10.4M17.2 6.8 6.8 17.2" />
-                  </svg>
-                </span>
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        clipPath: WAX_BLOB,
+                        background:
+                          'repeating-conic-gradient(from 12deg at 46% 52%, rgba(255,214,190,0.042) 0deg 4deg, rgba(24,6,8,0.05) 4deg 9deg), radial-gradient(circle at 36% 26%, #ab4a4a 0%, #8c3338 22%, #6b2529 54%, #481619 82%, #341013 100%)',
+                        boxShadow:
+                          'inset 0 1px 2px rgba(255,226,196,0.22), inset 0 -5px 11px rgba(0,0,0,0.42), inset 0 0 0 1px rgba(48,12,14,0.26)',
+                      }}
+                    >
+                      {/* 蜡面起伏：外圈一道亮边 + 左上一点油光，边缘才有熔蜡厚度 */}
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-[6%] rounded-full"
+                        style={{
+                          background:
+                            'radial-gradient(circle at 42% 30%, rgba(255,206,184,0.10), rgba(255,206,184,0) 62%)',
+                          boxShadow:
+                            'inset 0 0 0 1px rgba(255,206,178,0.18), inset 0 2px 8px rgba(255,188,158,0.10), inset 0 -3px 9px rgba(0,0,0,0.22)',
+                        }}
+                      />
+                      {/* 中心压印：六瓣雪花浮雕，亮面朝上、暗面朝下 */}
+                      <span className="absolute inset-0 grid place-items-center [filter:drop-shadow(0_1px_1px_var(--c-40-8-10-90))_drop-shadow(0_-1px_0_var(--c-255-238-216-42))]">
+                        <WaxSnowflake className="h-[38px] w-[38px]" />
+                      </span>
+                    </div>
+                  </motion.div>
+                ))}
               </div>
             </div>
 
@@ -215,14 +404,15 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                   }}
                   initial={{ opacity: 0, x: 0, y: 0, scale: 0.4 }}
                   animate={{
-                    opacity: opened ? [0, 0.9, 0] : 0,
-                    x: opened ? dust.x : 0,
-                    y: opened ? dust.y : 0,
-                    scale: opened ? [0.4, 1, 0.5] : 0.4,
+                    opacity: opened ? [0, 0.88, 0] : 0,
+                    x: opened ? [0, dust.sway + dust.x * 0.3, dust.x] : 0,
+                    y: opened ? [0, dust.y * 0.55, dust.y] : 0,
+                    scale: opened ? [0.5, 1, 0.55] : 0.4,
                   }}
                   transition={{
-                    duration: 1.7,
-                    delay: opened ? 0.55 + dust.delay : 0,
+                    duration: 1.35,
+                    delay: opened ? 0.36 + dust.delay : 0,
+                    times: [0, 0.42, 1],
                     ease: 'easeOut',
                   }}
                 />
@@ -230,83 +420,92 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
             </div>
           </motion.div>
 
-          {/* 信纸 */}
+          {/* 信纸：居中弹层，长信在纸面内部滚动 */}
           <motion.div
-            className="absolute inset-x-0 z-10 mx-auto w-full"
+            className="absolute inset-0 z-10 flex items-center justify-center"
             initial={false}
             animate={{
-              y: opened ? 0 : 88,
+              y: opened ? 0 : 106,
               opacity: opened ? 1 : 0,
-              scale: opened ? 1 : 0.84,
+              scale: opened ? 1 : 0.9,
             }}
             transition={{
-              y: { duration: 1.05, delay: opened ? 0.72 : 0, ease: [0.22, 1, 0.36, 1] },
-              scale: { duration: 1.05, delay: opened ? 0.72 : 0, ease: [0.22, 1, 0.36, 1] },
-              opacity: { duration: 0.32, delay: opened ? 0.72 : 0, ease: 'easeOut' },
+              y: { duration: 0.9, delay: opened ? 0.58 : 0, ease: [0.16, 1, 0.3, 1] },
+              scale: { duration: 0.9, delay: opened ? 0.58 : 0, ease: [0.16, 1, 0.3, 1] },
+              opacity: { duration: 0.2, delay: opened ? 0.6 : 0, ease: 'easeOut' },
             }}
           >
-            <article className="noel-paper mx-auto flex max-h-[min(64vh,34rem)] w-full flex-col overflow-hidden rounded-[6px]">
-              <div className="flex items-center justify-between gap-3 px-5 pt-5 text-[9.5px] tracking-[0.26em] text-[rgba(43_36_25_0.42)] sm:px-8 sm:pt-6">
-                <span className="h-[1px] flex-1 bg-[rgba(120_96_62_0.22)]" />
-                <span className="noel-paper-serif whitespace-nowrap">
+            <article className="noel-paper relative flex max-h-[min(82svh,38rem)] w-full flex-col overflow-hidden rounded-[7px]">
+              <SnowWatermark className="pointer-events-none absolute -bottom-[74px] -right-[62px] h-40 w-40 text-[var(--noel-paper-ink)] opacity-[.06]" />
+              <SnowWatermark className="pointer-events-none absolute -left-16 -top-16 h-36 w-36 text-[var(--noel-paper-ink)] opacity-[.045]" />
+
+              <div className="relative flex items-center justify-center gap-2.5 px-5 pt-5 sm:px-8 sm:pt-6">
+                <span className="h-[1px] w-7 bg-[linear-gradient(90deg,transparent,var(--c-216-180-119-62))]" />
+                <SmallStar className="h-2 w-2 shrink-0 text-[var(--c-176-140-88-72)]" />
+                  <span className="noel-paper-serif whitespace-nowrap text-[9px] tracking-[0.34em] text-[var(--c-120-96-62-68)]">
                   A LETTER FOR YOU
                 </span>
-                <span className="h-[1px] flex-1 bg-[rgba(120_96_62_0.22)]" />
+                <SmallStar className="h-2 w-2 shrink-0 text-[var(--c-176-140-88-72)]" />
+                <span className="h-[1px] w-7 bg-[linear-gradient(270deg,transparent,var(--c-216-180-119-62))]" />
               </div>
+              <span
+                aria-hidden="true"
+                className="mx-6 mt-3 h-[1px] bg-[linear-gradient(90deg,transparent,var(--c-216-180-119-42),transparent)] sm:mx-8"
+              />
 
-              <div className="noel-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-4 sm:px-8 sm:pt-5">
+              <div className="noel-scroll relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-4 sm:px-8 sm:pt-5">
                 <div className="flex items-baseline justify-between gap-3">
-                  <p className="noel-paper-serif text-[clamp(18px,4.6vw,21px)] leading-[1.6] tracking-[0.04em] text-[var(--noel-paper-ink)]">
+                  <p className="noel-paper-serif break-words text-[clamp(17px,4.4vw,21px)] leading-[1.6] tracking-[0.04em] text-[var(--noel-paper-ink)]">
                     {letter.salutation}
                   </p>
-                  <span className="shrink-0 text-[9.5px] tracking-[0.22em] text-[rgba(43_36_25_0.34)]">
+                  <span className="shrink-0 text-[9.5px] tracking-[0.22em] text-[var(--c-43-36-25-34)]">
                     {LETTER_RECIPIENT_LABELS[letter.recipient]}
                   </span>
                 </div>
 
-                <p className="mt-5 whitespace-pre-wrap break-words noel-paper-body text-[clamp(14px,3.7vw,15.5px)] leading-[1.95] text-[rgba(43_36_25_0.86)]">
+                <p className="noel-paper-body mt-5 whitespace-pre-wrap break-words text-[clamp(13.5px,3.7vw,15.5px)] leading-[1.95] text-[var(--c-43-36-25-86)]">
                   {formatLetterBody(letter.body)}
                 </p>
 
-                <p className="mt-8 whitespace-pre-wrap break-words text-right noel-paper-body text-[clamp(14px,3.7vw,15.5px)] leading-[1.8] text-[rgba(43_36_25_0.78)]">
+                <p className="noel-paper-body mt-8 whitespace-pre-wrap break-words text-right text-[clamp(13.5px,3.7vw,15.5px)] leading-[1.8] text-[var(--c-43-36-25-78)]">
                   {letter.signature}
                 </p>
 
-                <p className="mt-3 text-right noel-paper-serif text-[10px] tracking-[0.22em] text-[rgba(43_36_25_0.36)]">
+                <p className="noel-paper-serif mt-3 text-right text-[10px] tracking-[0.22em] text-[var(--c-43-36-25-36)]">
                   {dateLabel}
                 </p>
               </div>
             </article>
           </motion.div>
         </div>
-      </div>
 
-      <motion.div
-        className="relative mx-auto w-full max-w-[34rem] pt-5"
-        initial={false}
-        animate={{ opacity: revealed ? 1 : 0, y: revealed ? 0 : 8 }}
-        transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
-        style={{ pointerEvents: revealed ? 'auto' : 'none' }}
-      >
-        <p className="mb-3 text-center text-[11px] leading-relaxed tracking-[0.08em] text-[var(--noel-mint-faint)]">
-          收下这封信，让名字落进今夜的极光。
-        </p>
-        <button
-          type="button"
-          disabled={leaving}
-          aria-label="收下这封信"
-          onClick={() => setLeaving(true)}
-          className="group mx-auto flex h-11 min-w-[11.5rem] items-center justify-center gap-2 rounded-full border border-[var(--noel-gold-line-strong)] bg-[rgba(216_180_119_0.05)] px-9 text-[12.5px] tracking-[0.22em] text-[var(--noel-gold-hi)] transition-[background,border-color,color,box-shadow] duration-[240ms] ease-[var(--noel-ease)] hover:border-[var(--noel-gold)] hover:bg-[rgba(216_180_119_0.16)] hover:text-[var(--noel-ivory)] hover:shadow-[0_10px_26px_rgba(0_0_0_0.35)] disabled:opacity-55"
+        <motion.div
+          className="relative mt-5 w-full max-w-[min(90vw,34rem)]"
+          initial={false}
+          animate={{ opacity: revealed ? 1 : 0, y: revealed ? 0 : 8 }}
+          transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
+          style={{ pointerEvents: revealed ? 'auto' : 'none' }}
         >
-          {leaving ? (
-            '正在收下…'
-          ) : (
-            <>
-              收下
-              <ArrowDown className="h-3.5 w-3.5 transition-transform duration-[240ms] group-hover:translate-y-0.5" />
-            </>
-          )}
-        </button>
+          <p className="mb-3 text-center text-[11px] leading-relaxed tracking-[0.08em] text-[var(--noel-mint-faint)]">
+            收下这封信，让名字落进今夜的极光。
+          </p>
+          <button
+            type="button"
+            disabled={leaving}
+            aria-label="收下这封信"
+            onClick={() => setLeaving(true)}
+            className="group mx-auto flex h-11 min-w-[11.5rem] items-center justify-center gap-2 rounded-full border border-[var(--noel-gold-line-strong)] bg-[var(--c-216-180-119-4)] px-9 text-[12.5px] tracking-[0.22em] text-[var(--noel-gold-hi)] transition-[background,border-color,color,box-shadow] duration-[260ms] ease-[var(--noel-ease)] hover:border-[var(--noel-gold)] hover:bg-[var(--c-216-180-119-13)] hover:text-[var(--noel-ivory)] hover:shadow-[0_10px_26px_var(--c-0-0-0-35)] disabled:opacity-55"
+          >
+            {leaving ? (
+              '正在收下…'
+            ) : (
+              <>
+                收下
+                <ArrowDown className="h-3.5 w-3.5 transition-transform duration-[260ms] group-hover:translate-y-0.5" />
+              </>
+            )}
+          </button>
+        </motion.div>
       </motion.div>
     </motion.section>
   );
