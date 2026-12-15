@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Mail } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
-import { Skeleton } from '@client/src/components/ui/skeleton';
 
 import { parseShareLink } from './share-link';
 
@@ -33,14 +32,29 @@ const ShareStatusOverlay = ({
 
   if (status === 'loading') {
     return (
-      <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[#04100c]/66 backdrop-blur-[3px]">
-        <div className="w-[min(88vw,22rem)] rounded-2xl border border-[#f0d6a0]/16 bg-[#06130f]/82 px-6 py-6">
-          <Skeleton className="h-3 w-24 rounded bg-[#f0d6a0]/20" />
-          <Skeleton className="mt-4 h-5 w-52 rounded bg-[#f0d6a0]/14" />
-          <Skeleton className="mt-2.5 h-3 w-40 rounded bg-[#f0d6a0]/10" />
-          <p className="mt-5 text-[11px] tracking-[0.22em] text-[#f5ead4]/48">
-            正在取回这封冬日来信…
+      <div
+        role="status"
+        className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(10_21_18_0.74)] px-6 backdrop-blur-[4px]"
+      >
+        <div className="flex w-[min(88vw,20rem)] flex-col items-center text-center">
+          <div className="relative grid h-[68px] w-[68px] place-items-center">
+            <span className="absolute inset-0 rounded-full border border-[var(--noel-gold-line)]" />
+            <span className="absolute inset-0 animate-[spin_3.2s_linear_infinite] rounded-full border border-transparent border-t-[var(--noel-gold)] border-r-[rgba(216_180_119_0.32)]" />
+            <span className="absolute inset-[9px] rounded-full bg-[radial-gradient(circle_at_50%_40%,rgba(216_180_119_0.18),transparent_70%)]" />
+            <Mail className="relative h-5 w-5 text-[var(--noel-gold-hi)]" strokeWidth={1.25} />
+          </div>
+
+          <p className="noel-title mt-5 text-[15px] tracking-[0.18em] text-[var(--noel-gold-hi)]">
+            正在取回这封冬日来信
           </p>
+          <p className="mt-2 text-[9.5px] tracking-[0.34em] text-[var(--noel-ivory-ghost)]">
+            DECRYPTING IN YOUR BROWSER
+          </p>
+
+          <div className="mt-6 flex w-full flex-col gap-2">
+            <span className="h-[1px] w-full animate-pulse bg-[linear-gradient(90deg,transparent,rgba(216_180_119_0.28),transparent)]" />
+            <span className="mx-auto h-[1px] w-2/3 animate-pulse bg-[linear-gradient(90deg,transparent,rgba(216_180_119_0.18),transparent)]" />
+          </div>
         </div>
       </div>
     );
@@ -57,14 +71,14 @@ const ShareStatusOverlay = ({
       : status === 'deleted'
         ? '这封信已被发送者删除'
         : status === 'incomplete'
-        ? '链接不完整'
-        : status === 'decrypt-error'
-          ? '无法解开这封信'
-          : status === 'legacy'
-            ? '这封信是旧版分享'
-            : status === 'notfound'
-              ? '没有找到这封信'
-              : '没能取回这封信';
+          ? '链接不完整'
+          : status === 'decrypt-error'
+            ? '无法解开这封信'
+            : status === 'legacy'
+              ? '这封信是旧版分享'
+              : status === 'notfound'
+                ? '没有找到这封信'
+                : '没能取回这封信';
 
   const detail =
     status === 'expired'
@@ -72,14 +86,14 @@ const ShareStatusOverlay = ({
       : status === 'deleted'
         ? '发送者已经把这封信和服务器上的照片一起删除了，链接无法恢复。'
         : status === 'incomplete'
-        ? '链接不完整，请向发件人重新要一份完整链接'
-        : status === 'decrypt-error'
-          ? '链接里的密钥解不开这封信，可能链接被改动过。请向发件人重新要一份完整链接。'
-          : status === 'legacy'
-            ? '这条链接是旧版分享，里面没有解密密钥，已经无法打开。请让发件人重新生成一条完整链接。'
-            : status === 'notfound'
-              ? '可能是链接写错了，或者这封信不存在。'
-              : message || '网络开了个小差，稍后再打开试试。';
+          ? '链接不完整，请向发件人重新要一份完整链接'
+          : status === 'decrypt-error'
+            ? '链接里的密钥解不开这封信，可能链接被改动过。请向发件人重新要一份完整链接。'
+            : status === 'legacy'
+              ? '这条链接是旧版分享，里面没有解密密钥，已经无法打开。请让发件人重新生成一条完整链接。'
+              : status === 'notfound'
+                ? '可能是链接写错了，或者这封信不存在。'
+                : message || '网络开了个小差，稍后再打开试试。';
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -93,18 +107,13 @@ const ShareStatusOverlay = ({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#04100c]/72 px-5 backdrop-blur-[4px]">
-      <div className="w-full max-w-[23rem] rounded-2xl border border-[#f0d6a0]/22 bg-[#06130f]/94 px-6 py-7 text-center shadow-[0_30px_90px_rgb(0_0_0_/_0.7)]">
-        <p className="text-[10px] tracking-[0.42em] text-[#f0d6a0]/55">
-          WINTER LETTER
-        </p>
-        <h2
-          className="mt-3 text-2xl font-normal text-[#f7ecd8]"
-          style={{ fontFamily: '"Ma Shan Zheng", "Songti SC", serif' }}
-        >
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(10_21_18_0.78)] px-5 backdrop-blur-[5px]">
+      <div className="noel-glass w-full max-w-[23rem] rounded-2xl px-6 py-7 text-center">
+        <p className="noel-eyebrow">WINTER LETTER</p>
+        <h2 className="noel-title mt-3 text-[22px] leading-snug tracking-[0.06em]">
           {title}
         </h2>
-        <p className="mt-3 text-[12.5px] leading-relaxed text-[#f5ead4]/62">
+        <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--noel-mint-faint)]">
           {detail}
         </p>
 
@@ -112,7 +121,7 @@ const ShareStatusOverlay = ({
           <form className="mt-6 space-y-2 text-left" onSubmit={handleSubmit}>
             <label
               htmlFor="share-retry-link"
-              className="block text-[10px] tracking-[0.22em] text-[#f0d6a0]/58"
+              className="noel-label block"
             >
               重新输入完整链接
             </label>
@@ -124,18 +133,21 @@ const ShareStatusOverlay = ({
                 placeholder="粘贴完整分享链接"
                 autoComplete="off"
                 spellCheck={false}
-                className="h-10 min-w-0 border-[#f0d6a0]/22 bg-[#02100b] text-[12px] text-[#f5ead4]/85 placeholder:text-[#f5ead4]/32 focus-visible:ring-[#f0d6a0]/40"
+                className="noel-input h-10 min-w-0 rounded-lg text-[12px]"
               />
               <Button
                 type="submit"
                 variant="outline"
-                className="h-10 shrink-0 border-[#f0d6a0]/34 bg-transparent px-3 text-[12px] text-[#f7e6c4] hover:bg-[#f0d6a0]/10"
+                className="noel-ghost h-10 shrink-0 rounded-lg px-3 text-[12px]"
               >
                 打开
               </Button>
             </div>
             {inputError ? (
-              <p role="alert" className="text-[11px] leading-relaxed text-[#f0b5a0]">
+              <p
+                role="alert"
+                className="text-[11px] leading-relaxed text-[var(--noel-danger)]"
+              >
                 {inputError}
               </p>
             ) : null}
@@ -147,7 +159,7 @@ const ShareStatusOverlay = ({
             type="button"
             variant="outline"
             onClick={onRetry}
-            className="mt-5 min-h-10 w-full rounded-xl border-[#f0d6a0]/40 bg-transparent text-[12px] tracking-[0.12em] text-[#f7e6c4] hover:bg-[#f0d6a0]/10"
+            className="noel-ghost mt-5 min-h-10 w-full rounded-full text-[12px] tracking-[0.16em]"
           >
             重新取回这封信
           </Button>
@@ -155,7 +167,7 @@ const ShareStatusOverlay = ({
 
         <Link
           to="/"
-          className="mt-5 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#f0d6a0]/40 px-5 text-[12px] tracking-[0.12em] text-[#f7e6c4] transition-colors hover:bg-[#f0d6a0]/10"
+          className="noel-ghost mt-5 inline-flex min-h-10 items-center justify-center gap-2 rounded-full px-5 text-[12px] tracking-[0.16em]"
         >
           <ArrowLeft className="size-3.5" />
           写一封自己的
