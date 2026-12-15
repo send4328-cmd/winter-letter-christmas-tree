@@ -1,0 +1,277 @@
+/* 冬日来信 · 视觉基线令牌
+   与 client/public/experience/assets/style.css 顶部的同一组变量保持一致：
+   iframe 是独立文档，取不到这里的变量，改色时两边同步。 */
+
+:root {
+  color-scheme: dark;
+
+  /* 底：极深夜墨绿，比纯黑偏暖一档 */
+  --noel-ink: #0a1512;
+  --noel-ink-deep: #06100d;
+  --noel-ink-raised: #0f1f18;
+
+  /* 主文字：暖象牙白 */
+  --noel-ivory: #f0ece2;
+  --noel-ivory-soft: rgba(240, 236, 226, 0.66);
+  --noel-ivory-faint: rgba(240, 236, 226, 0.44);
+  --noel-ivory-ghost: rgba(240, 236, 226, 0.26);
+
+  /* 强调：柔和香槟金 */
+  --noel-gold: #d8b477;
+  --noel-gold-hi: #e6cfa4;
+  --noel-gold-line: rgba(216, 180, 119, 0.18);
+  --noel-gold-line-strong: rgba(216, 180, 119, 0.38);
+  --noel-gold-wash: rgba(216, 180, 119, 0.07);
+  --noel-gold-wash-strong: rgba(216, 180, 119, 0.14);
+  --noel-gold-glow: rgba(230, 207, 164, 0.22);
+
+  /* 辅助：低饱和银绿 */
+  --noel-mint: #9eb3a5;
+  --noel-mint-faint: rgba(158, 179, 165, 0.62);
+
+  /* 信纸与火漆 */
+  --noel-paper: #f4ecdd;
+  --noel-paper-shade: #e7dcc4;
+  --noel-paper-ink: #2b2419;
+  --noel-wax: #7a2f33;
+  --noel-wax-hi: #9a4340;
+
+  /* 危险 / 删除 */
+  --noel-danger: #e0a08a;
+
+  /* 玻璃面板 */
+  --noel-glass-bg: linear-gradient(
+    180deg,
+    rgba(17, 34, 27, 0.92),
+    rgba(8, 18, 15, 0.94)
+  );
+  --noel-glass-blur: saturate(118%) blur(22px);
+  --noel-inner-hi: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  --noel-shadow-lg: 0 32px 90px rgba(0, 0, 0, 0.72);
+  --noel-shadow-md: 0 18px 50px rgba(0, 0, 0, 0.45);
+
+  /* 焦点环：覆盖 tailwind-theme 的默认蓝色 ring */
+  --ring: rgba(216, 180, 119, 0.58);
+
+  /* 字族与缓动 */
+  --noel-serif: Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC',
+    'STSong', serif;
+  --noel-sans: 'Avenir Next', 'PingFang SC', 'Helvetica Neue', sans-serif;
+  --noel-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+::selection {
+  background: rgba(216, 180, 119, 0.26);
+  color: var(--noel-ivory);
+}
+
+/* 以下均为无层（unlayered）声明，确保优先级高于 Tailwind 工具类，
+   面板底、边框、阴影只由令牌决定，不再散落字面量。 */
+
+.noel-serif {
+  font-family: var(--noel-serif);
+  font-weight: 400;
+}
+
+.noel-glass {
+  border: 1px solid var(--noel-gold-line);
+  background: var(--noel-glass-bg);
+  -webkit-backdrop-filter: var(--noel-glass-blur);
+  backdrop-filter: var(--noel-glass-blur);
+  box-shadow: var(--noel-shadow-lg), var(--noel-inner-hi);
+  transition: opacity 240ms var(--noel-ease), transform 240ms var(--noel-ease);
+}
+
+.noel-panel-soft {
+  border: 1px solid var(--noel-gold-line);
+  background: rgba(4, 16, 12, 0.55);
+  box-shadow: var(--noel-inner-hi);
+}
+
+.noel-eyebrow {
+  font-family: var(--noel-sans);
+  font-size: 10px;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: rgba(216, 180, 119, 0.6);
+}
+
+.noel-title {
+  font-family: var(--noel-serif);
+  font-weight: 400;
+  color: var(--noel-ivory);
+  letter-spacing: 0.02em;
+}
+
+.noel-divider {
+  border-top: 1px solid var(--noel-gold-line);
+}
+
+.noel-paper-serif {
+  font-family: Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
+}
+
+.noel-paper-body {
+  font-family: 'Songti SC', 'Noto Serif SC', Georgia, serif;
+}
+
+.noel-primary {
+  border: 1px solid rgba(230, 207, 164, 0.42);
+  background: linear-gradient(180deg, #e2c390, #cfaa6d);
+  color: #12201a;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transition: background 220ms var(--noel-ease),
+    box-shadow 220ms var(--noel-ease), transform 220ms var(--noel-ease);
+}
+
+.noel-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ecd3a5, #d9b477);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.noel-ghost {
+  border: 1px solid var(--noel-gold-line);
+  background: transparent;
+  color: var(--noel-ivory-soft);
+  transition: color 220ms var(--noel-ease),
+    border-color 220ms var(--noel-ease), background 220ms var(--noel-ease);
+}
+
+.noel-ghost:hover:not(:disabled) {
+  border-color: var(--noel-gold-line-strong);
+  background: var(--noel-gold-wash);
+  color: var(--noel-gold-hi);
+}
+
+.noel-input {
+  border: 1px solid var(--noel-gold-line);
+  background: rgba(4, 16, 12, 0.6);
+  color: var(--noel-ivory);
+  transition: border-color 220ms var(--noel-ease),
+    box-shadow 220ms var(--noel-ease), background 220ms var(--noel-ease);
+}
+
+.noel-input::placeholder {
+  color: rgba(240, 236, 226, 0.26);
+}
+
+.noel-input:hover:not(:disabled):not(:focus) {
+  border-color: rgba(216, 180, 119, 0.28);
+}
+
+.noel-input:focus,
+.noel-input:focus-visible {
+  border-color: var(--noel-gold-line-strong);
+  background: rgba(6, 20, 15, 0.78);
+  box-shadow: 0 0 0 3px rgba(216, 180, 119, 0.1);
+  outline: none;
+}
+
+.noel-chip {
+  border: 1px solid rgba(240, 236, 226, 0.12);
+  background: rgba(240, 236, 226, 0.02);
+  color: var(--noel-mint-faint);
+  transition: color 220ms var(--noel-ease),
+    border-color 220ms var(--noel-ease),
+    background 220ms var(--noel-ease),
+    box-shadow 220ms var(--noel-ease);
+}
+
+.noel-chip:hover:not(:disabled) {
+  border-color: var(--noel-gold-line-strong);
+  color: var(--noel-gold-hi);
+  background: var(--noel-gold-wash);
+}
+
+.noel-chip[aria-checked='true'] {
+  border-color: rgba(216, 180, 119, 0.62);
+  background: linear-gradient(
+    180deg,
+    rgba(216, 180, 119, 0.2),
+    rgba(216, 180, 119, 0.1)
+  );
+  color: var(--noel-gold-hi);
+  box-shadow: 0 0 0 1px rgba(216, 180, 119, 0.08),
+    0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+.noel-label {
+  font-family: var(--noel-sans);
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  color: rgba(216, 180, 119, 0.72);
+}
+
+.noel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(216, 180, 119, 0.24) transparent;
+}
+
+.noel-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.noel-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(216, 180, 119, 0.22);
+}
+
+.noel-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 信纸：暖纸底 + 细噪点 + 微阴影 */
+.noel-paper {
+  position: relative;
+  background-color: var(--noel-paper);
+  background-image:
+    radial-gradient(
+      circle at 18% 12%,
+      rgba(255, 255, 255, 0.55),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 82% 88%,
+      rgba(212, 194, 162, 0.34),
+      transparent 62%
+    ),
+    repeating-linear-gradient(
+      92deg,
+      rgba(120, 96, 62, 0.028) 0px,
+      rgba(120, 96, 62, 0.028) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5),
+    0 2px 0 rgba(255, 255, 255, 0.5) inset,
+    0 0 0 1px rgba(120, 96, 62, 0.14);
+  color: var(--noel-paper-ink);
+}
+
+.noel-paper::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+      0deg,
+      rgba(96, 74, 44, 0.022) 0px,
+      rgba(96, 74, 44, 0.022) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  mix-blend-mode: multiply;
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noel-primary,
+  .noel-ghost,
+  .noel-input,
+  .noel-chip,
+  .noel-glass {
+    transition-duration: 1ms;
+  }
+}
