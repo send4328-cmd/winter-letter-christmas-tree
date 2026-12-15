@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "./tailwind-theme.css";
 @import "./typography.css";
+@import "./noel-theme.css";
 
 @config "../../tailwind.config.ts";
 
@@ -14,5 +15,5 @@ body,
 body {
   margin: 0;
   overflow: hidden;
-  background: #04100c;
+  background: var(--noel-ink);
 }
