@@ -100,7 +100,9 @@
 - 开信是**浮在圣诞树前面的半透明弹层**，不是整屏墨绿底：遮罩用 `.noel-scrim`（静态渐变暗化）与 `.noel-vignette` 暗角，背后的树、极光与粒子始终可见且不被重置。取信加载态、失败态卡片走 `.noel-glass-flat`。
 - **全程由 CSS 关键帧/过渡驱动**：`LetterExperience.tsx` 只切 `opened` / `revealed` / `is-leaving` 等 className（`.noel-letter-flap.is-open`、`.noel-wax-half.is-open`、`.noel-dust.is-flying`、`.noel-letter-shell.is-open`、`.noel-letter-cta.is-shown`），动画定义都在 `noel-theme.css`。**禁止改回 framer-motion 逐帧驱动**：rAF 驱动的 JS 动画会与 iframe 里的 WebGL 雪花抢主线程。
 - 帧动画只允许动 `transform` / `opacity`；禁止在动画子树上挂 CSS `filter` / `backdrop-filter` / `box-shadow` 补间（会逐帧重新栅格化整棵子树）。
-- 信封与信纸是居中卡片：宽 `min(92vw, 35rem)`、高不超过 `82svh`、长信在纸面内部滚动；进出场为淡入 + 轻微 scale，信纸从信封下方 106px 处滑出（`ease [0.16,1,0.3,1]`）。
+- 信封与信纸是居中卡片：宽 `min(92vw, 35rem)`、长信在纸面内部滚动；进出场为淡入 + 轻微 scale，信纸从信封下方 106px 处滑出（`ease [0.16,1,0.3,1]`）。
+- **布局：信封与信纸同格堆叠，CTA 永远在卡片下方**。中间区是单格 CSS grid（两者都 `col-start-1 row-start-1`），高度取较高者；列容器 `max-h-full`、中间区 `min-h-0 flex-1`，信纸 article 的 `max-h` 由剩余空间决定（`min(100%,38rem)`，**不再用 `82svh`**），CTA `shrink-0` 且与卡片间距 ≥16px。信封退场靠 grid 居中 + `translateY(18px)`，禁止用 `-translate-x-1/2` 之类负位移居中（会和动画 transform 打架）。section 上下 padding 走 `max(1.5rem, env(safe-area-inset-*))` 适配安全区。
+- 信纸 article **不裁剪**（外层贴纸要粘在纸边外），两处水印各包一层 `absolute inset-0 overflow-hidden rounded-[7px]` 自行裁剪；`.noel-paper-shadow` 成为 article 的子元素，靠 `z-index:-1` 压到纸面背景之下；`.noel-paper::before/::after` 用 `border-radius: inherit` 保持圆角。
 - 信封细节：外缘细金边 + 内缩 3px 的第二道金线（烫金卡纸感）、四折线用 `rgba(126,100,62,.34)` / `strokeWidth .8` 的极淡细线、左下与右上各一枝松线、火漆右下方一小枝冬青（`HollySprig`）、`OPEN ME` 为 8px 衬线 + 0.44em 字距。
 - 阶段：信封（纸色 + 细金边 + 折边 + 松枝/小星装饰 + 火漆印）→ 开启动画 → 信纸展开 → 「收下」按钮淡入；总时长约 3.2 秒。
 - 首次挂载 420ms 置 `opened`：封盖 `rotateX -180°` 1.25s（delay 0.05、`ease [0.45,0,0.2,1]`，`backfaceVisibility: hidden`）、火漆印裂成两半 1.35s（前 25% 翘起、随后滑落，右半 delay +80ms，最后 30% 淡出）、金屑从 `opened + 0.55s` 起上浮 1.8s；信封整体在 `opened + 0.7s` 起用 0.9s 只淡出 `opacity` 与 `y 0→18px`（不改 scale）。

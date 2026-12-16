@@ -296,9 +296,13 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
     // 不再走 JS 逐帧驱动，避免与 iframe 里的雪花抢主线程。
     <section
       aria-label="冬日来信"
-      className={`noel-letter-root fixed inset-0 z-[45] flex items-center justify-center px-4 py-6 text-[var(--noel-ivory)]${
+      className={`noel-letter-root fixed inset-0 z-[45] flex items-center justify-center px-4 text-[var(--noel-ivory)]${
         leaving ? ' is-leaving' : ''
       }`}
+      style={{
+        paddingTop: 'max(1.5rem, env(safe-area-inset-top))',
+        paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))',
+      }}
     >
       {/* 柔和暗化 + 景深：圣诞树与极光仍透在背后，不做不透明墨绿底 */}
       <div aria-hidden="true" className="noel-scrim absolute inset-0" />
@@ -307,9 +311,9 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
         className="noel-vignette pointer-events-none absolute inset-0"
       />
 
-      <div className="relative z-10 flex w-full max-w-[min(92vw,35rem)] flex-col items-center">
+      <div className="relative z-10 flex max-h-full w-full max-w-[min(92vw,35rem)] flex-col items-center">
         <header
-          className={`noel-letter-header mb-4 text-center sm:mb-5${
+          className={`noel-letter-header mb-4 shrink-0 text-center sm:mb-5${
             revealed ? ' is-hidden' : ''
           }`}
         >
@@ -319,11 +323,12 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
           </h2>
         </header>
 
-        <div className="relative flex w-full items-center justify-center">
+        {/* 中间区：信封与信纸同一格堆叠，高度取两者较高者，上限由剩余空间决定，CTA 永远在其下方 */}
+        <div className="grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1fr)] place-items-center">
           {/* 信封 */}
           <div
             aria-hidden="true"
-            className={`noel-letter-envelope relative w-full${
+            className={`noel-letter-envelope relative col-start-1 row-start-1 w-full${
               opened ? ' is-open' : ''
             }`}
           >
@@ -476,20 +481,29 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
             </div>
           </div>
 
-          {/* 信纸：居中弹层，长信在纸面内部滚动 */}
+          {/* 信纸：与信封同一格堆叠，长信在纸面内部滚动 */}
           <div
-            className={`noel-letter-shell absolute inset-0 z-10 flex items-center justify-center${
+            className={`noel-letter-shell col-start-1 row-start-1 z-10 flex h-full min-h-0 w-full items-center justify-center${
               opened ? ' is-open' : ''
             }`}
           >
-            {/* 外层不裁剪，贴纸可以粘在纸边、露出半截；内部滚动区仍由 article 裁剪 */}
-            <div className="relative w-full">
+            {/* 信纸本体即贴纸与投影的定位参照：装饰可粘在纸边外，水印仍按纸面裁剪 */}
+            <article className="noel-paper relative flex max-h-[min(100%,38rem)] w-full flex-col rounded-[7px]">
               {/* 信纸投影放在不随 scale 变化的外层，避开动画时的重栅格化 */}
               <div aria-hidden="true" className="noel-paper-shadow" />
-              <article className="noel-paper relative flex max-h-[min(82svh,38rem)] w-full flex-col overflow-hidden rounded-[7px]">
-              <SnowWatermark className="pointer-events-none absolute -bottom-[74px] -right-[62px] h-40 w-40 text-[var(--noel-paper-ink)] opacity-[.105]" />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden rounded-[7px]"
+              >
+                <SnowWatermark className="pointer-events-none absolute -bottom-[74px] -right-[62px] h-40 w-40 text-[var(--noel-paper-ink)] opacity-[.105]" />
+              </span>
               {stickerBatch > 1 ? <LetterStickerLayer layer="inner" /> : null}
-              <SnowWatermark className="pointer-events-none absolute -left-16 -top-16 h-36 w-36 text-[var(--noel-paper-ink)] opacity-[.085]" />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden rounded-[7px]"
+              >
+                <SnowWatermark className="pointer-events-none absolute -left-16 -top-16 h-36 w-36 text-[var(--noel-paper-ink)] opacity-[.085]" />
+              </span>
 
               {/* 卡纸细边与四角角花：压深金棕细线，压在纸纹之上、文字之下 */}
               <div
@@ -546,14 +560,13 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                   </p>
                 </div>
               </div>
-              </article>
               {stickerBatch > 0 ? <LetterStickerLayer layer="outer" /> : null}
-            </div>
+            </article>
           </div>
         </div>
 
         <div
-          className={`noel-letter-cta relative mt-5 w-full max-w-[min(90vw,34rem)]${
+          className={`noel-letter-cta relative mt-5 w-full max-w-[min(90vw,34rem)] shrink-0${
             revealed ? ' is-shown' : ''
           }`}
         >

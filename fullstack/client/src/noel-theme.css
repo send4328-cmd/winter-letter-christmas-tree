@@ -391,6 +391,7 @@
   position: absolute;
   inset: 0 0 auto 0;
   height: 1px;
+  border-radius: inherit;
   background: rgba(255, 255, 255, 0.5);
   pointer-events: none;
 }
@@ -398,6 +399,8 @@
 /* 信纸柔影：静态元素，不参与信纸的 scale 动画 */
 .noel-paper-shadow {
   position: absolute;
+  /* 压在纸面背景之下：信纸不再裁剪，投影与纸成为父子关系 */
+  z-index: -1;
   inset: 4% 2% -4%;
   border-radius: 14px;
   background: radial-gradient(
@@ -413,6 +416,7 @@
   content: '';
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   background-image: repeating-linear-gradient(
       0deg,
