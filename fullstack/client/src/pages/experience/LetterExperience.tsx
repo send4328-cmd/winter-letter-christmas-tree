@@ -296,7 +296,7 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
     // 不再走 JS 逐帧驱动，避免与 iframe 里的雪花抢主线程。
     <section
       aria-label="冬日来信"
-      className={`noel-letter-root fixed inset-0 z-[45] flex items-center justify-center px-4 text-[var(--noel-ivory)]${
+      className={`noel-letter-root fixed inset-0 z-[45] flex items-center justify-center overflow-x-hidden px-4 text-[var(--noel-ivory)]${
         leaving ? ' is-leaving' : ''
       }`}
       style={{
@@ -324,11 +324,11 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
         </header>
 
         {/* 中间区：信封与信纸同一格堆叠，高度取两者较高者，上限由剩余空间决定，CTA 永远在其下方 */}
-        <div className="grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1fr)] place-items-center">
+        <div className="grid min-h-0 w-full min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center">
           {/* 信封 */}
           <div
             aria-hidden="true"
-            className={`noel-letter-envelope relative col-start-1 row-start-1 w-full${
+            className={`noel-letter-envelope relative col-start-1 row-start-1 w-full min-w-0 max-w-full${
               opened ? ' is-open' : ''
             }`}
           >
@@ -483,12 +483,12 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
 
           {/* 信纸：与信封同一格堆叠，长信在纸面内部滚动 */}
           <div
-            className={`noel-letter-shell col-start-1 row-start-1 z-10 flex h-full min-h-0 w-full items-center justify-center${
+            className={`noel-letter-shell col-start-1 row-start-1 z-10 flex h-full min-h-0 w-full min-w-0 max-w-full items-center justify-center${
               opened ? ' is-open' : ''
             }`}
           >
             {/* 信纸本体即贴纸与投影的定位参照：装饰可粘在纸边外，水印仍按纸面裁剪 */}
-            <article className="noel-paper relative flex max-h-[min(100%,38rem)] w-full flex-col rounded-[7px]">
+            <article className="noel-paper relative flex max-h-[min(100%,38rem)] w-full min-w-0 max-w-full flex-col rounded-[7px]">
               {/* 信纸投影放在不随 scale 变化的外层，避开动画时的重栅格化 */}
               <div aria-hidden="true" className="noel-paper-shadow" />
               <span
@@ -535,9 +535,9 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                 className="relative z-[2] mx-6 mt-3 h-[1px] bg-[linear-gradient(90deg,transparent,var(--c-216-180-119-42),transparent)] sm:mx-8"
               />
 
-              <div className="noel-scroll relative z-[2] min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-4 sm:px-8 sm:pt-5">
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="noel-paper-serif break-words text-[clamp(17px,4.4vw,21px)] leading-[1.6] tracking-[0.04em] text-[var(--noel-paper-ink)]">
+              <div className="noel-scroll relative z-[2] min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pb-6 pt-4 sm:px-8 sm:pt-5">
+                <div className="flex min-w-0 items-baseline justify-between gap-3">
+                  <p className="noel-paper-serif noel-break-anywhere min-w-0 text-[clamp(17px,4.4vw,21px)] leading-[1.6] tracking-[0.04em] text-[var(--noel-paper-ink)]">
                     {letter.salutation}
                   </p>
                   <span className="shrink-0 text-[9.5px] tracking-[0.22em] text-[var(--c-43-36-25-34)]">
@@ -545,15 +545,15 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                   </span>
                 </div>
 
-                <p className="noel-paper-body mt-5 whitespace-pre-wrap break-words text-[clamp(13.5px,3.7vw,15.5px)] leading-[1.95] text-[var(--c-43-36-25-86)]">
+                <p className="noel-paper-body noel-break-anywhere mt-5 whitespace-pre-wrap text-[clamp(13.5px,3.7vw,15.5px)] leading-[1.95] text-[var(--c-43-36-25-86)]">
                   {formatLetterBody(letter.body)}
                 </p>
 
-                <p className="noel-paper-body mt-8 whitespace-pre-wrap break-words text-right text-[clamp(13.5px,3.7vw,15.5px)] leading-[1.8] text-[var(--c-43-36-25-78)]">
+                <p className="noel-paper-body noel-break-anywhere mt-8 whitespace-pre-wrap text-right text-[clamp(13.5px,3.7vw,15.5px)] leading-[1.8] text-[var(--c-43-36-25-78)]">
                   {letter.signature}
                 </p>
 
-                <div className="mt-3 flex items-end justify-end gap-1.5">
+                <div className="mt-3 flex min-w-0 items-end justify-end gap-1.5">
                   <MiniHolly className="h-[9px] w-[9px] shrink-0 text-[var(--noel-paper-pine)] opacity-90" />
                   <p className="noel-paper-serif text-right text-[10px] tracking-[0.22em] text-[var(--c-43-36-25-36)]">
                     {dateLabel}

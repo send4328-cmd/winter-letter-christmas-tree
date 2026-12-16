@@ -429,6 +429,23 @@ const ExperiencePage = () => {
     }
   }, [iframeReady, isShareView, letterAccepted, postToFrame, shareView]);
 
+  const letterOverlayOpen =
+    isShareView &&
+    iframeReady &&
+    shareView.status === 'ready' &&
+    Boolean(shareView.detail.letter) &&
+    !letterAccepted;
+
+  // 收信页盖在 iframe 上时收起 iframe 内的底部提示（如「轻触画面 · 音乐就来」），
+  // 避免与宿主层的「收下」按钮叠在一起；退出或收下后恢复。
+  useEffect(() => {
+    if (!iframeReady) return;
+    postToFrame({ type: 'noel:letter-ui', open: letterOverlayOpen });
+    return () => {
+      postToFrame({ type: 'noel:letter-ui', open: false });
+    };
+  }, [iframeReady, letterOverlayOpen, postToFrame]);
+
   const shareUrl = useMemo(() => {
     if (!shareRecord || !isValidShareKey(shareRecord.key)) return '';
     return buildShareUrl(shareRecord.code, shareRecord.key);

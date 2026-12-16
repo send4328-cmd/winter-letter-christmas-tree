@@ -179,7 +179,7 @@ const LetterComposer = ({
                 </p>
               </div>
 
-              <div className="noel-panel-soft mt-3 space-y-5 rounded-xl px-4 py-4 sm:px-5 sm:py-5">
+              <div className="noel-panel-soft mt-3 min-w-0 space-y-5 rounded-xl px-4 py-4 sm:px-5 sm:py-5">
                 <FormField
                   control={form.control}
                   name="salutation"
@@ -190,7 +190,7 @@ const LetterComposer = ({
                         <Input
                           {...field}
                           placeholder="亲爱的老己："
-                          className="noel-input h-10 rounded-lg text-[13.5px]"
+                          className="noel-input noel-break-anywhere h-10 w-full min-w-0 rounded-lg text-[13.5px]"
                         />
                       </FormControl>
                       <FormMessage />
@@ -209,7 +209,7 @@ const LetterComposer = ({
                           {...field}
                           rows={8}
                           placeholder="把想说的话，慢慢写下来。可以是今年想对 TA 说的第一句话。"
-                          className="noel-input min-h-[200px] resize-y rounded-lg text-[13.5px] leading-[1.9]"
+                          className="noel-input noel-break-anywhere min-h-[200px] w-full min-w-0 resize-y rounded-lg text-[13.5px] leading-[1.9]"
                           onBlur={() => {
                             const next = formatLetterBody(field.value);
                             if (next !== field.value) field.onChange(next);
@@ -232,7 +232,7 @@ const LetterComposer = ({
                         <Input
                           {...field}
                           placeholder="——爱你老己"
-                          className="noel-input h-10 rounded-lg text-[13.5px]"
+                          className="noel-input noel-break-anywhere h-10 w-full min-w-0 rounded-lg text-[13.5px]"
                         />
                       </FormControl>
                       <FormMessage />

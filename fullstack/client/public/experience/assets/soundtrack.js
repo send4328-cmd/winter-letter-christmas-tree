@@ -79,7 +79,10 @@ function initSoundtrack(audio, button) {
     else if (!audio.paused && audio.muted) { button.textContent = '开启声音'; }
     else { button.textContent = '开启音乐'; }
     button.classList.toggle('is-calling', wanted && !audible);
-    hint.hidden = !(blocked && wanted && !audible);
+    // 显示与否仍由 blocked / wanted / audible 决定；收信页打开期间只是额外收起，
+    // 收信结束后再调一次 showState 就能按真实状态恢复，不会和 hidden 状态错乱。
+    const letterUiOpen = document.documentElement.dataset.letterUi === 'open';
+    hint.hidden = !(blocked && wanted && !audible) || letterUiOpen;
   }
 
   function releaseGestures() {
@@ -197,6 +200,7 @@ function initSoundtrack(audio, button) {
     }
   });
   hint.addEventListener('click', onGesture);
+  window.addEventListener('noel:letter-ui', showState);
   window.addEventListener('pageshow', () => { if (wanted && !noelAudible(audio)) play(true); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && wanted && !noelAudible(audio)) play(true);

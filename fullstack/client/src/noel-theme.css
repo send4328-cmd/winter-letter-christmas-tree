@@ -251,6 +251,15 @@
   font-family: 'Songti SC', 'Noto Serif SC', Georgia, serif;
 }
 
+/* 用户输入的长串（长 URL、连续英文）在任意处折行。
+   overflow-wrap: anywhere 会参与 min-content 计算，break-word 不会；
+   两者同时写，老浏览器退回 break-word 也不至于溢出。 */
+.noel-break-anywhere {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .noel-primary {
   border: 1px solid rgba(230, 207, 164, 0.42);
   background: linear-gradient(180deg, #e2c390, #cfaa6d);
@@ -341,6 +350,7 @@
 }
 
 .noel-scroll {
+  overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-color: rgba(216, 180, 119, 0.24) transparent;
 }

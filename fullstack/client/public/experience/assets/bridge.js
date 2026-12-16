@@ -61,6 +61,12 @@
     if (data.type === 'noel:letter-error') {
       window.__noelLetter?.release?.();
     }
+    if (data.type === 'noel:letter-ui') {
+      // 收信页打开时把底部提示收起来，避免和宿主层的「收下」按钮叠在一起
+      if (data.open === true) document.documentElement.dataset.letterUi = 'open';
+      else delete document.documentElement.dataset.letterUi;
+      window.dispatchEvent(new CustomEvent('noel:letter-ui', { detail: { open: data.open === true } }));
+    }
   });
 
   window.addEventListener('noel:album-change', event => {

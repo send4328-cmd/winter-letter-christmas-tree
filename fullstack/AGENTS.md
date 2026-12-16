@@ -12,7 +12,7 @@
 - **体验页 iframe**：原始静态页拆分为 `client/src/pages/experience/experience.html`（HTML）与 `client/public/experience/assets/*`（脚本、样式、音频、贴图）。HTML 通过 `?raw` 内嵌为字符串，注入 `<base href="...experience/">` 与 `window.__NOEL_MODE__` 后用 `srcDoc` 渲染。不要改回直接请求 `experience/index.html`：开发态 HTML 请求会被平台页面路由接管，返回 React 应用造成 404。
 - **iframe 与宿主通信**：`client/public/experience/assets/bridge.js` 通过 `postMessage` 与宿主互发消息，按 `event.source` 校验来源。
   - 子 → 父：`noel:bridge-ready`、`noel:album-ready`、`noel:album-change`、`noel:open-share`、`noel:open-letter`、`noel:write-own`
-  - 父 → 子：`noel:shared-photos`、`noel:share-error`、`noel:share-pending`、`noel:letter-start`、`noel:letter-error`
+  - 父 → 子：`noel:shared-photos`、`noel:share-error`、`noel:share-pending`、`noel:letter-start`、`noel:letter-error`、`noel:letter-ui`（`{ open: boolean }`，控制 iframe 内底部提示）
 - **模式**：无分享码为 `local`，当前作品的草稿只存浏览器；带 `/s/:code#k=<密钥>` 为 `share`，隐藏上传/删除/分享/写封信入口，等待宿主从 URL 片段取密钥并在浏览器本地解密服务端密文。密钥缺失时为 `incomplete`，旧版明文分享为 `legacy`，解密失败为 `decrypt-error`，发送者已删除为 `deleted`，过期仍为 `expired`，链接写错/不存在为 `notfound`。本地模式的照片上传、删除、可见列表都按当前作品隔离。
 - **写信与收信**：宿主渲染 `LetterComposer.tsx`（居中弹层、四类收信对象、称呼/正文/落款可编辑、取消/确认/删除、底部说明）与 `LetterExperience.tsx`（信封开启、信纸抽出、正文内部滚动、收下后退出）。控制栏「写封信」进写信弹层；收信端先挂起名字卡片，收下后再用实际称呼启动粒子汇聚。
 - **写信保存时机**：确认只把信保存在当前作品的浏览器本地，关闭弹层或点取消都不上传；只有分享弹窗点「生成分享链接 / 更新分享内容」时才加密上传当前作品的照片和信。已有有效信件时分享弹窗跳过写信邀请，直接按当前内容生成或更新。
@@ -102,6 +102,8 @@
 - 帧动画只允许动 `transform` / `opacity`；禁止在动画子树上挂 CSS `filter` / `backdrop-filter` / `box-shadow` 补间（会逐帧重新栅格化整棵子树）。
 - 信封与信纸是居中卡片：宽 `min(92vw, 35rem)`、长信在纸面内部滚动；进出场为淡入 + 轻微 scale，信纸从信封下方 106px 处滑出（`ease [0.16,1,0.3,1]`）。
 - **布局：信封与信纸同格堆叠，CTA 永远在卡片下方**。中间区是单格 CSS grid（两者都 `col-start-1 row-start-1`），高度取较高者；列容器 `max-h-full`、中间区 `min-h-0 flex-1`，信纸 article 的 `max-h` 由剩余空间决定（`min(100%,38rem)`，**不再用 `82svh`**），CTA `shrink-0` 且与卡片间距 ≥16px。信封退场靠 grid 居中 + `translateY(18px)`，禁止用 `-translate-x-1/2` 之类负位移居中（会和动画 transform 打架）。section 上下 padding 走 `max(1.5rem, env(safe-area-inset-*))` 适配安全区。
+- **长串（长 URL / 连续英文）不得撑宽卡片**：中间格用 `grid-cols-[minmax(0,1fr)]`，信封、信纸、article 及内部滚动容器整条链都要 `min-w-0 max-w-full`（grid 轨道默认不小于内容 min-content，无断点长串的 min-content 就是一整串，轨道会连卡片一起撑到几千像素）。用户输入的文字节点（称呼、正文、落款、日期）加 `.noel-break-anywhere`（`overflow-wrap: anywhere` 参与 min-content 计算，`break-word` 不参与），`.noel-scroll` 与根 section 各加一道 `overflow-x: hidden` 兜底。写信弹层的输入框同样 `w-full min-w-0` + `.noel-break-anywhere`。实测 375 视口：修复前 article 宽 2719px、修复后 343px。
+- **收信页期间收起 iframe 底部提示**：`ExperiencePage` 在收信弹层挂载/退出时发 `noel:letter-ui`，`bridge.js` 写 `documentElement.dataset.letterUi` 并派发同名事件，`soundtrack.js` 的 `showState()` 读到 `open` 时额外 `hidden`（显示条件仍由 blocked / wanted / audible 决定，收下后再走一遍 `showState` 即可正确恢复）。否则 `.music-toast`（「轻触画面 · 音乐就来」）会从透明的信纸下透出来，压在「收下这封信…」与按钮上。
 - 信纸 article **不裁剪**（外层贴纸要粘在纸边外），两处水印各包一层 `absolute inset-0 overflow-hidden rounded-[7px]` 自行裁剪；`.noel-paper-shadow` 成为 article 的子元素，靠 `z-index:-1` 压到纸面背景之下；`.noel-paper::before/::after` 用 `border-radius: inherit` 保持圆角。
 - 信封细节：外缘细金边 + 内缩 3px 的第二道金线（烫金卡纸感）、四折线用 `rgba(126,100,62,.34)` / `strokeWidth .8` 的极淡细线、左下与右上各一枝松线、火漆右下方一小枝冬青（`HollySprig`）、`OPEN ME` 为 8px 衬线 + 0.44em 字距。
 - 阶段：信封（纸色 + 细金边 + 折边 + 松枝/小星装饰 + 火漆印）→ 开启动画 → 信纸展开 → 「收下」按钮淡入；总时长约 3.2 秒。
