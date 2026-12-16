@@ -717,11 +717,11 @@ const ExperiencePage = () => {
       const result = createDraft(draftState, kind);
       if (result.ok === false) return { ok: false, message: result.message };
       setDraftState(result.state);
-      setAlbumPhotos([]);
+      if (result.state.activeId !== activeDraftId) setAlbumPhotos([]);
       setMessage('');
       return { ok: true };
     },
-    [draftState],
+    [activeDraftId, draftState],
   );
 
   const handleSwitchDraft = useCallback(
@@ -748,8 +748,13 @@ const ExperiencePage = () => {
         setMessage(result.message);
         return;
       }
+      if (result.state === draftState) {
+        setMessage('');
+        return;
+      }
+      // 原地改 kind 时 activeDraftId 不变、iframe 不重建，清空后没有回填路径。
+      if (result.switched) setAlbumPhotos([]);
       setDraftState(result.state);
-      setAlbumPhotos([]);
       setMessage(
         result.switched
           ? '已切换到已有的通用作品。'

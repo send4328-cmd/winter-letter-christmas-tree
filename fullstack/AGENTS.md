@@ -12,6 +12,7 @@
 - **体验页 iframe**：原始静态页拆分为 `client/src/pages/experience/experience.html`（HTML）与 `client/public/experience/assets/*`（脚本、样式、音频、贴图）。HTML 通过 `?raw` 内嵌为字符串，注入 `<base href="...experience/">` 与 `window.__NOEL_MODE__` 后用 `srcDoc` 渲染。不要改回直接请求 `experience/index.html`：开发态 HTML 请求会被平台页面路由接管，返回 React 应用造成 404。
 - **iframe 与宿主通信**：`client/public/experience/assets/bridge.js` 通过 `postMessage` 与宿主互发消息，按 `event.source` 校验来源。
 - **相册同步单一事实来源**：宿主 `albumPhotos` 只由 iframe 的 `noel:album-ready` / `noel:album-change` 写入；`loadDraftPhotos` 仅在该作品尚未从 iframe 汇报过时兜底，结果回来若 iframe 已先同步则丢弃（`albumSyncedDraftRef`）。禁止在同步 effect 里先 `setAlbumPhotos([])` 再异步回填——那会在弹窗里制造「有照片却显示 0 / 10」的空窗。`experienceDoc` 依赖 `activeDraftId`，切换作品时 srcDoc 重建，保证注入的 `window.__NOEL_ACTIVE_DRAFT_ID__` 与宿主一致；draftId 不匹配的相册消息会回发 `noel:set-draft` 而不是静默丢弃。
+  - `setAlbumPhotos([])` 只在 `activeDraftId` 确实会变（切到另一条作品、删除当前作品）时调用：切换专属/通用类型时若 `changeDraftKind` 返回 `switched: false`（原地改 kind 或点了已选中类型），作品与 iframe 都没变，清空后没有任何回填路径，相册会永久显示 0 / 10；重复点已选中类型同时清空提示语。
   - 子 → 父：`noel:bridge-ready`、`noel:album-ready`、`noel:album-change`、`noel:open-share`、`noel:open-letter`、`noel:write-own`
   - 父 → 子：`noel:shared-photos`、`noel:share-error`、`noel:share-pending`、`noel:letter-start`、`noel:letter-error`、`noel:letter-ui`（`{ open: boolean }`，控制 iframe 内底部提示）
 - **模式**：无分享码为 `local`，当前作品的草稿只存浏览器；带 `/s/:code#k=<密钥>` 为 `share`，隐藏上传/删除/分享/写封信入口，等待宿主从 URL 片段取密钥并在浏览器本地解密服务端密文。密钥缺失时为 `incomplete`，旧版明文分享为 `legacy`，解密失败为 `decrypt-error`，发送者已删除为 `deleted`，过期仍为 `expired`，链接写错/不存在为 `notfound`。本地模式的照片上传、删除、可见列表都按当前作品隔离。
