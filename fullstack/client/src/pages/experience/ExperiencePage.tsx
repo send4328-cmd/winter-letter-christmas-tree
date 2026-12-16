@@ -173,19 +173,16 @@ const ExperiencePage = () => {
     purgeExpiredShares().catch(() => undefined);
   }, []);
 
-  const initialDraftIdRef = useRef(activeDraftId);
-  useEffect(() => {
-    initialDraftIdRef.current = activeDraftId;
-  }, [activeDraftId]);
+  const albumSyncedDraftRef = useRef('');
 
   const experienceDoc = useMemo(
     () =>
       buildExperienceDoc(
         isShareView ? 'share' : 'local',
-        initialDraftIdRef.current,
+        isShareView ? '' : activeDraftId,
         LEGACY_DRAFT_ID,
       ),
-    [isShareView],
+    [activeDraftId, isShareView],
   );
 
   useEffect(() => {
@@ -283,7 +280,12 @@ const ExperiencePage = () => {
 
   const applyAlbumPhotos = useCallback(
     (photos: AlbumPhoto[], draftId?: string) => {
-      if (draftId && activeDraftId && draftId !== activeDraftId) return;
+      if (draftId && activeDraftId && draftId !== activeDraftId) {
+        // iframe 文档还停在其他作品上：请它切到当前作品，别让这条消息被静默吃掉。
+        postToFrame({ type: 'noel:set-draft', draftId: activeDraftId });
+        return;
+      }
+      albumSyncedDraftRef.current = activeDraftId;
       setAlbumPhotos(photos);
       if (!activeDraftId) return;
       const ids = photos.map(photo => photo.id);
@@ -300,7 +302,7 @@ const ExperiencePage = () => {
         }));
       });
     },
-    [activeDraftId],
+    [activeDraftId, postToFrame],
   );
 
   useEffect(() => {
@@ -316,13 +318,13 @@ const ExperiencePage = () => {
       if (data.type === 'noel:album-ready') {
         setIframeReady(true);
         setFrameReadySeq(seq => seq + 1);
-        if (Array.isArray(data.photos)) {
+        if (!isShareView && Array.isArray(data.photos)) {
           applyAlbumPhotos(data.photos, data.draftId);
         }
         return;
       }
       if (data.type === 'noel:album-change') {
-        if (Array.isArray(data.photos)) {
+        if (!isShareView && Array.isArray(data.photos)) {
           applyAlbumPhotos(data.photos, data.draftId);
         }
         return;
@@ -376,13 +378,17 @@ const ExperiencePage = () => {
   useEffect(() => {
     if (isShareView || !iframeReady || !activeDraftId || !albumAdopted) return;
     let cancelled = false;
-    setAlbumPhotos([]);
+    postToFrame({ type: 'noel:set-draft', draftId: activeDraftId });
+    if (albumSyncedDraftRef.current === activeDraftId) return;
+    // iframe 已就该作品汇报过相册时不上报；否则用本地记录兜底，
+    // 结果回来时 iframe 若已先同步，则丢弃这次兜底，避免回盖。
     void loadDraftPhotos(activeDraftId)
       .then(photos => {
-        if (!cancelled) setAlbumPhotos(photos);
+        if (cancelled) return;
+        if (albumSyncedDraftRef.current === activeDraftId) return;
+        setAlbumPhotos(photos);
       })
       .catch(() => undefined);
-    postToFrame({ type: 'noel:set-draft', draftId: activeDraftId });
     return () => {
       cancelled = true;
     };
