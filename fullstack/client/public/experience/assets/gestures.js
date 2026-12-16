@@ -248,6 +248,27 @@ function initGestures(toggle, dock, video, overlay, stateLabel) {
 
   const stop = () => teardown(false);
 
+  // 回到初始态：停掉摄像头与识别、清计时器和动画帧、UI 归零。幂等，任何刷新都从这里开始。
+  function resetToInitial() {
+    on = false;
+    loading = false;
+    answered = false;
+    pinch = false;
+    clearTimeout(errorTimer);
+    errorTimer = 0;
+    cancelAnimationFrame(raf);
+    raf = 0;
+    if (stream) { stream.getTracks().forEach(track => track.stop()); stream = null; }
+    video.srcObject = null;
+    if (hands) { try { hands.close(); } catch (error) { /* 已经关掉时忽略 */ } hands = null; }
+    reset();
+    dock.hidden = true;
+    dock.classList.remove('is-error', 'is-dismissing', 'is-min');
+    toggle.setAttribute('aria-pressed', 'false');
+    toggle.textContent = '手势';
+    handCursor.hidden = true;
+  }
+
   toggle.addEventListener('click', () => {
     if (on) { stop(); return; }
     if (loading) return;
@@ -262,4 +283,11 @@ function initGestures(toggle, dock, video, overlay, stateLabel) {
   });
 
   document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
+
+  // 刷新 / 关闭 / 跳转时立即熄灭摄像头，刷新后不会残留旧 stream。
+  window.addEventListener('pagehide', resetToInitial);
+  // 后退或前进走 bfcache 恢复页面时也回到初始态。
+  window.addEventListener('pageshow', event => { if (event.persisted) resetToInitial(); });
+
+  resetToInitial();
 }
