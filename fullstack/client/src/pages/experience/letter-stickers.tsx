@@ -1,6 +1,5 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 
 export type StickerType =
   | 'tree'
@@ -33,64 +32,22 @@ interface Placement {
   delay: number;
 }
 
-// 模切白边：把整枚图形的 alpha 外扩一圈纸白色，再叠回原图，
-// 得到干净的 2px 白边（贴纸贴在米白信纸上时仍能看出边缘）。
-// 投影也在这条滤镜链里完成，动画节点上不再挂 CSS filter。
-// 每个实例的 filter id 必须唯一，否则同类贴纸共用同一份滤镜会让合成器重复计算。
+// 模切白边：同一份矢量形状画两遍——底层把整枚图形用纸白描边向外括一圈
+// （`.noel-sticker-cut` 统一覆盖 fill/stroke/stroke-width），上层照常上色。
+// 纯矢量，不使用 SVG 滤镜：feMorphology 在手机 Chromium / Safari 上走 CPU 光栅化，
+// 十几枚同时挂载会把主线程顶穿。
 const StickerBase = ({
-  cutId,
   className,
   children,
 }: {
-  cutId: string;
   className?: string;
   children: ReactNode;
-}) => {
-  const rawId = useId();
-  const filterId = `${cutId}-${rawId.replace(/[^a-zA-Z0-9]/gu, '')}`;
-
-  return (
-    <svg viewBox="0 0 64 64" aria-hidden="true" className={className}>
-      <defs>
-        <filter
-          id={filterId}
-          x="-30%"
-          y="-30%"
-          width="160%"
-          height="168%"
-          colorInterpolationFilters="sRGB"
-        >
-          <feMorphology
-            in="SourceAlpha"
-            operator="dilate"
-            radius="2.6"
-            result="dilated"
-          />
-          <feFlood floodColor="var(--noel-paper)" result="paperColor" />
-          <feComposite
-            in="paperColor"
-            in2="dilated"
-            operator="in"
-            result="cutShape"
-          />
-          <feMerge result="sticker">
-            <feMergeNode in="cutShape" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-          <feDropShadow
-            in="sticker"
-            dx="0"
-            dy="1.4"
-            stdDeviation="1.1"
-            floodColor="rgba(60,44,20,0.24)"
-            floodOpacity="1"
-          />
-        </filter>
-      </defs>
-      <g filter={`url(#${filterId})`}>{children}</g>
-    </svg>
-  );
-};
+}) => (
+  <svg viewBox="0 0 64 64" aria-hidden="true" className={className}>
+    <g className="noel-sticker-cut">{children}</g>
+    {children}
+  </svg>
+);
 
 const TREE_TIERS = [
   'M32 13 41.7 27.2c.9 1.5.1 3.1-1.7 3.1H24c-1.8 0-2.6-1.6-1.7-3.1z',
@@ -109,7 +66,7 @@ const TREE_GARLAND = [
 ];
 
 const TreeSticker = ({ className }: StickerArtProps) => (
-  <StickerBase cutId="noel-cut-tree" className={className}>
+  <StickerBase className={className}>
     <path
       d="M29.4 54.2h5.2v6.2c0 1.3-.7 2.1-2 2.1h-1.2c-1.3 0-2-.8-2-2.1z"
       fill="var(--noel-sticker-gold-deep)"
@@ -163,7 +120,7 @@ const BellBody = ({ transform }: { transform: string }) => (
 );
 
 const BellSticker = ({ className }: StickerArtProps) => (
-  <StickerBase cutId="noel-cut-bell" className={className}>
+  <StickerBase className={className}>
     <BellBody transform="translate(23.4 31.6)" />
     <BellBody transform="translate(41.6 34.4) scale(0.86) rotate(7)" />
     <g
@@ -188,7 +145,7 @@ const snowTone = (tone?: StickerTone) =>
 const SnowflakeA = ({ className, tone }: StickerArtProps) => {
   const fill = snowTone(tone);
   return (
-    <StickerBase cutId="noel-cut-snow-a" className={className}>
+    <StickerBase className={className}>
       {[0, 60, 120, 180, 240, 300].map(angle => (
         <g key={angle} transform={`rotate(${angle} 32 32)`}>
           <path
@@ -223,7 +180,7 @@ const SnowflakeA = ({ className, tone }: StickerArtProps) => {
 
 // 雪花 B：六枚尖瓣，像压扁的星芒，适合小尺寸下也认得出
 const SnowflakeB = ({ className, tone }: StickerArtProps) => (
-  <StickerBase cutId="noel-cut-snow-b" className={className}>
+  <StickerBase className={className}>
     {[0, 60, 120, 180, 240, 300].map(angle => (
       <g key={angle} transform={`rotate(${angle} 32 32)`}>
         <path
@@ -248,7 +205,7 @@ const SnowflakeB = ({ className, tone }: StickerArtProps) => (
 const SnowflakeC = ({ className, tone }: StickerArtProps) => {
   const fill = snowTone(tone);
   return (
-    <StickerBase cutId="noel-cut-snow-c" className={className}>
+    <StickerBase className={className}>
       {[0, 60, 120, 180, 240, 300].map(angle => (
         <g key={angle} transform={`rotate(${angle} 32 32)`}>
           <path
@@ -272,7 +229,7 @@ const SnowflakeC = ({ className, tone }: StickerArtProps) => {
 };
 
 const HatSticker = ({ className }: StickerArtProps) => (
-  <StickerBase cutId="noel-cut-hat" className={className}>
+  <StickerBase className={className}>
     <path
       d="M25.4 13.4c5.6 10 14 22.2 20.4 31.2H16.4c3.6-10.6 6.2-20.4 9-31.2z"
       fill="var(--noel-wax)"
@@ -310,7 +267,7 @@ const HatSticker = ({ className }: StickerArtProps) => (
 );
 
 const SockSticker = ({ className }: StickerArtProps) => (
-  <StickerBase cutId="noel-cut-sock" className={className}>
+  <StickerBase className={className}>
     <path
       d="M31.6 6.2V3"
       stroke="var(--noel-gold-emboss)"
@@ -355,7 +312,7 @@ const SockSticker = ({ className }: StickerArtProps) => (
 );
 
 const GingerbreadSticker = ({ className }: StickerArtProps) => (
-  <StickerBase cutId="noel-cut-ginger" className={className}>
+  <StickerBase className={className}>
     <g
       fill="var(--noel-sticker-ginger)"
       stroke="var(--noel-sticker-ginger-deep)"
@@ -422,7 +379,7 @@ const GingerbreadSticker = ({ className }: StickerArtProps) => (
 );
 
 const ReindeerSticker = ({ className }: StickerArtProps) => (
-  <StickerBase cutId="noel-cut-reindeer" className={className}>
+  <StickerBase className={className}>
     <g
       fill="none"
       stroke="var(--noel-gold-emboss)"
@@ -484,7 +441,7 @@ const ReindeerSticker = ({ className }: StickerArtProps) => (
 );
 
 const SantaSticker = ({ className }: StickerArtProps) => (
-  <StickerBase cutId="noel-cut-santa" className={className}>
+  <StickerBase className={className}>
     <path
       d="M21 37.2c0 9.6 4.9 16.8 11 16.8s11-7.2 11-16.8c0-2.4-4.9-4-11-4s-11 1.6-11 4z"
       fill="var(--noel-paper)"
@@ -538,7 +495,7 @@ const SantaSticker = ({ className }: StickerArtProps) => (
 );
 
 const Star5Sticker = ({ className, tone }: StickerArtProps) => (
-  <StickerBase cutId="noel-cut-star5" className={className}>
+  <StickerBase className={className}>
     <path
       d="M32 6.6l6.5 17.1 18.2.9-14.2 11.4 4.8 17.6L32 43.6 16.7 53.6l4.8-17.6L7.3 24.6l18.2-.9z"
       fill={tone === 'gold' ? 'var(--noel-sticker-gold-light)' : 'var(--noel-gold-emboss)'}
@@ -550,7 +507,7 @@ const Star5Sticker = ({ className, tone }: StickerArtProps) => (
 );
 
 const Star4Sticker = ({ className, tone }: StickerArtProps) => (
-  <StickerBase cutId="noel-cut-star4" className={className}>
+  <StickerBase className={className}>
     <path
       d="M32 4c1.9 12.8 6.6 19.6 19.4 22.6C38.6 29.6 33.9 36.4 32 49.2 30.1 36.4 25.4 29.6 12.6 26.6 25.4 23.6 30.1 16.8 32 4z"
       fill={tone === 'gold' ? 'var(--noel-sticker-gold-light)' : 'var(--noel-gold-emboss)'}
@@ -805,12 +762,10 @@ const Sticker = ({ type, tone }: { type: StickerType; tone: StickerTone }) => {
 
 interface StickerLayerProps {
   layer: 'inner' | 'outer';
-  revealed: boolean;
 }
 
-export const LetterStickerLayer = ({ layer, revealed }: StickerLayerProps) => {
+export const LetterStickerLayer = ({ layer }: StickerLayerProps) => {
   const compact = useCompactPaper();
-  const reduced = useReducedMotion();
 
   const placements =
     layer === 'inner'
@@ -821,8 +776,6 @@ export const LetterStickerLayer = ({ layer, revealed }: StickerLayerProps) => {
         ? COMPACT_OUTER
         : DESKTOP_OUTER;
   const tone: StickerTone = layer === 'inner' ? 'gold' : 'cream';
-  // 只有外侧一圈贴纸保留慢呼吸；内侧静态，减少同时运行的无限动画
-  const breathe = layer === 'outer' && !reduced;
 
   return (
     <div
@@ -831,51 +784,23 @@ export const LetterStickerLayer = ({ layer, revealed }: StickerLayerProps) => {
         layer === 'inner' ? 'z-[1]' : 'z-[3]'
       }`}
     >
-      {placements.map((item, index) => (
-        <motion.span
+      {placements.map(item => (
+        <span
           key={item.key}
-          className="absolute block"
-          style={{
-            ...item.style,
-            width: item.size,
-            height: item.size,
-            willChange: 'transform, opacity',
-          }}
-          initial={
-            reduced
-              ? false
-              : { opacity: 0, scale: 0.8, rotate: item.rotate }
+          className="noel-sticker absolute block"
+          style={
+            {
+              ...item.style,
+              width: item.size,
+              height: item.size,
+              '--noel-sticker-rot': `${item.rotate}deg`,
+              '--noel-sticker-op': item.opacity,
+              animationDelay: `${item.delay}s`,
+            } as CSSProperties
           }
-          animate={
-            revealed
-              ? { opacity: item.opacity, scale: 1, rotate: item.rotate }
-              : { opacity: 0, scale: 0.8, rotate: item.rotate }
-          }
-          transition={{
-            duration: 0.3,
-            delay: revealed ? item.delay : 0,
-            ease: [0.34, 1.4, 0.52, 1],
-          }}
         >
-          <motion.span
-            className="block h-full w-full"
-            style={breathe ? { willChange: 'transform' } : undefined}
-            initial={false}
-            animate={breathe ? { rotate: [-1.3, 1.3, -1.3] } : { rotate: 0 }}
-            transition={
-              breathe
-                ? {
-                    duration: 6.4 + (index % 4) * 0.9,
-                    repeat: Infinity,
-                    ease: 'easeInOut',
-                    delay: item.delay + 1.2,
-                  }
-                : undefined
-            }
-          >
-            <Sticker type={item.type} tone={tone} />
-          </motion.span>
-        </motion.span>
+          <Sticker type={item.type} tone={tone} />
+        </span>
       ))}
     </div>
   );

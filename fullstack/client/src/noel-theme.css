@@ -380,10 +380,33 @@
       transparent 1px,
       transparent 4px
     );
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5),
-    0 2px 0 rgba(255, 255, 255, 0.5) inset,
-    0 0 0 1px rgba(120, 96, 62, 0.14);
+  /* 投影交给不随 scale 缩放的 .noel-paper-shadow，避免缩放逐帧重栅格化模糊 */
+  border: 1px solid rgba(120, 96, 62, 0.14);
   color: var(--noel-paper-ink);
+}
+
+/* 信纸顶部一条纸白高光，等价于原来的 inset 高光线 */
+.noel-paper::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+}
+
+/* 信纸柔影：静态元素，不参与信纸的 scale 动画 */
+.noel-paper-shadow {
+  position: absolute;
+  inset: 4% 2% -4%;
+  border-radius: 14px;
+  background: radial-gradient(
+    ellipse at 50% 58%,
+    rgba(0, 0, 0, 0.5) 0%,
+    rgba(0, 0, 0, 0.32) 46%,
+    rgba(0, 0, 0, 0) 78%
+  );
+  pointer-events: none;
 }
 
 .noel-paper::after {
@@ -393,13 +416,187 @@
   pointer-events: none;
   background-image: repeating-linear-gradient(
       0deg,
-      rgba(96, 74, 44, 0.016) 0px,
-      rgba(96, 74, 44, 0.016) 1px,
+      rgba(96, 74, 44, 0.02) 0px,
+      rgba(96, 74, 44, 0.02) 1px,
       transparent 1px,
       transparent 4px
     );
-  mix-blend-mode: multiply;
-  opacity: 0.9;
+  /* 不用 mix-blend-mode：混合模式会让这一层参与逐帧重算，改成普通透明叠加 */
+  opacity: 1;
+}
+
+/* ===== 开信动画：只动 transform / opacity，交给合成线程 ===== */
+
+.noel-letter-root {
+  opacity: 1;
+  animation: noel-letter-fade-in 300ms ease-out backwards;
+  transition: opacity 260ms ease-out;
+}
+
+.noel-letter-root.is-leaving {
+  opacity: 0;
+}
+
+@keyframes noel-letter-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.noel-letter-header {
+  transition: opacity 700ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 700ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.noel-letter-header.is-hidden {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.noel-letter-envelope {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 400ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 400ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.noel-letter-envelope.is-open {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 900ms ease-in-out 700ms,
+    transform 900ms cubic-bezier(0.23, 1, 0.32, 1) 700ms;
+}
+
+.noel-letter-flap {
+  transform: perspective(1100px) rotateX(0deg);
+  transition: transform 1250ms cubic-bezier(0.45, 0, 0.2, 1) 50ms;
+}
+
+.noel-letter-flap.is-open {
+  transform: perspective(1100px) rotateX(-180deg);
+}
+
+.noel-wax-shadow-fade {
+  opacity: 1;
+  transition: opacity 580ms ease-in-out;
+}
+
+.noel-wax-shadow-fade.is-fading {
+  opacity: 0;
+  transition: opacity 580ms ease-in-out 40ms;
+}
+
+.noel-wax-half.is-open {
+  animation: noel-wax-split 1350ms cubic-bezier(0.32, 0.72, 0.24, 1)
+    var(--wax-delay, 0s) forwards;
+}
+
+/* 两半先各自翘起一点，再向两侧滑落；分界与位移量由内联变量传入 */
+@keyframes noel-wax-split {
+  0% {
+    opacity: 1;
+    transform: perspective(900px) translate3d(0, 0, 0) rotate(0deg)
+      rotateX(0deg) scale(1);
+  }
+  25% {
+    opacity: 1;
+    transform: perspective(900px)
+      translate3d(var(--wax-x-mid), var(--wax-y-mid), 0)
+      rotate(var(--wax-r-mid)) rotateX(var(--wax-rx-mid)) scale(1.03);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(900px)
+      translate3d(var(--wax-x-end), var(--wax-y-end), 0)
+      rotate(var(--wax-r-end)) rotateX(var(--wax-rx-end)) scale(0.92);
+  }
+}
+
+.noel-dust {
+  opacity: 0;
+}
+
+.noel-dust.is-flying {
+  animation: noel-dust-fly 1800ms ease-out var(--dust-delay, 0.55s) forwards;
+}
+
+@keyframes noel-dust-fly {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4);
+  }
+  42% {
+    opacity: 0.88;
+    transform: translate3d(var(--dust-x-mid), var(--dust-y-mid), 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dust-x), var(--dust-y), 0) scale(0.55);
+  }
+}
+
+.noel-letter-shell {
+  opacity: 0;
+  transform: translate3d(0, 120px, 0) scale(0.97);
+  transition: transform 1300ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 350ms ease-out;
+}
+
+.noel-letter-shell.is-open {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: transform 1300ms cubic-bezier(0.16, 1, 0.3, 1) 950ms,
+    opacity 350ms ease-out 950ms;
+}
+
+.noel-letter-cta {
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 500ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 500ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.noel-letter-cta.is-shown {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+/* ===== 信纸贴纸：双层矢量白边 + 纯 CSS 入场 ===== */
+
+/* 底层把整枚图形用纸白粗描边向外括一圈。用 CSS 覆盖 fill/stroke/opacity，
+   比逐个形状传参稳：图形自带的 fill="none"、半透明装饰在描边层不会留破口。 */
+.noel-sticker-cut,
+.noel-sticker-cut * {
+  fill: var(--noel-paper);
+  stroke: var(--noel-paper);
+  stroke-width: 7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill-opacity: 1;
+  stroke-opacity: 1;
+  opacity: 1;
+}
+
+.noel-sticker {
+  opacity: var(--noel-sticker-op, 1);
+  transform: rotate(var(--noel-sticker-rot, 0deg));
+  animation: noel-sticker-in 300ms cubic-bezier(0.34, 1.4, 0.52, 1) both;
+}
+
+@keyframes noel-sticker-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8) rotate(var(--noel-sticker-rot, 0deg));
+  }
+  to {
+    opacity: var(--noel-sticker-op, 1);
+    transform: scale(1) rotate(var(--noel-sticker-rot, 0deg));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -410,5 +607,27 @@
   .noel-glass,
   .noel-glass-flat {
     transition-duration: 1ms;
+  }
+
+  .noel-sticker {
+    animation: none;
+  }
+
+  .noel-letter-root {
+    animation: none;
+  }
+
+  .noel-letter-header,
+  .noel-letter-envelope,
+  .noel-letter-flap,
+  .noel-letter-shell,
+  .noel-letter-cta {
+    transition-duration: 1ms;
+  }
+
+  .noel-wax-half.is-open,
+  .noel-dust.is-flying {
+    animation: none;
+    opacity: 0;
   }
 }

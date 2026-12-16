@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import type { CSSProperties } from 'react';
 import { ArrowDown } from 'lucide-react';
 
 import {
@@ -264,6 +264,7 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
   const [opened, setOpened] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [stickerBatch, setStickerBatch] = useState(0);
   const [dateLabel] = useState(formatToday);
 
   useEffect(() => {
@@ -276,19 +277,28 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
   }, []);
 
   useEffect(() => {
+    if (!revealed) return;
+    // 两批挂载：外层先出，150ms 后再挂内层，避免 16 枚贴纸一帧内同时创建
+    setStickerBatch(1);
+    const timer = window.setTimeout(() => setStickerBatch(2), 150);
+    return () => window.clearTimeout(timer);
+  }, [revealed]);
+
+  useEffect(() => {
     if (!leaving) return;
     const timer = window.setTimeout(onAccept, 260);
     return () => window.clearTimeout(timer);
   }, [leaving, onAccept]);
 
   return (
-    <motion.section
+    // 开信全程只切 className：封盖翻转、火漆两半、金屑、信纸滑入、标题与按钮
+    // 都由 noel-theme.css 的关键帧/过渡完成，只改 transform 与 opacity，
+    // 不再走 JS 逐帧驱动，避免与 iframe 里的雪花抢主线程。
+    <section
       aria-label="冬日来信"
-      className="fixed inset-0 z-[45] flex items-center justify-center px-4 py-6 text-[var(--noel-ivory)]"
-      style={{ willChange: 'opacity' }}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: leaving ? 0 : 1 }}
-      transition={{ duration: 0.3, ease: 'easeOut' }}
+      className={`noel-letter-root fixed inset-0 z-[45] flex items-center justify-center px-4 py-6 text-[var(--noel-ivory)]${
+        leaving ? ' is-leaving' : ''
+      }`}
     >
       {/* 柔和暗化 + 景深：圣诞树与极光仍透在背后，不做不透明墨绿底 */}
       <div aria-hidden="true" className="noel-scrim absolute inset-0" />
@@ -298,37 +308,24 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
       />
 
       <div className="relative z-10 flex w-full max-w-[min(92vw,35rem)] flex-col items-center">
-        <motion.header
-          className="mb-4 text-center sm:mb-5"
-          style={{ willChange: 'transform, opacity' }}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: revealed ? 0 : 1, y: revealed ? -6 : 0 }}
-          transition={{ duration: 0.7, ease: [0.23, 1, 0.32, 1] }}
+        <header
+          className={`noel-letter-header mb-4 text-center sm:mb-5${
+            revealed ? ' is-hidden' : ''
+          }`}
         >
           <p className="noel-eyebrow">A LETTER IN THE AURORA</p>
           <h2 className="noel-title mt-2 text-[clamp(15.5px,3.9vw,18.5px)] tracking-[0.14em] text-[var(--noel-gold-hi)]">
             一封冬日来信
           </h2>
-        </motion.header>
+        </header>
 
         <div className="relative flex w-full items-center justify-center">
           {/* 信封 */}
-          <motion.div
+          <div
             aria-hidden="true"
-            className="relative w-full"
-            style={{ willChange: 'transform, opacity' }}
-            initial={{ opacity: 0, y: 10 }}
-            animate={
-              opened ? { opacity: 0, y: 18 } : { opacity: 1, y: 0 }
-            }
-            transition={
-              opened
-                ? {
-                    opacity: { duration: 0.9, delay: 0.7, ease: 'easeInOut' },
-                    y: { duration: 0.9, delay: 0.7, ease: [0.23, 1, 0.32, 1] },
-                  }
-                : { duration: 0.4, ease: [0.23, 1, 0.32, 1] }
-            }
+            className={`noel-letter-envelope relative w-full${
+              opened ? ' is-open' : ''
+            }`}
           >
             <div className="relative aspect-[3/2]">
               <div className="absolute inset-0 rounded-[12px] border border-[var(--c-216-180-119-62)] bg-[linear-gradient(158deg,#f7eddb,#eadfc4_52%,#d8caa9)] shadow-[0_30px_70px_var(--c-0-0-0-62),inset_0_0_0_1px_var(--c-255-255-255-50),inset_0_1px_0_var(--c-255-255-255-86)]" />
@@ -367,18 +364,15 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
               </span>
 
               {/* 封盖：沿上折线 3D 翻开 */}
-              <motion.div
-                className="absolute inset-x-0 top-0 h-1/2 origin-top overflow-hidden rounded-t-[10px] bg-[linear-gradient(180deg,#f9f1e0,#e9ddc1)] shadow-[0_10px_22px_var(--c-60-44-20-22)]"
+              <div
+                className={`noel-letter-flap absolute inset-x-0 top-0 h-1/2 origin-top overflow-hidden rounded-t-[10px] bg-[linear-gradient(180deg,#f9f1e0,#e9ddc1)] shadow-[0_10px_22px_var(--c-60-44-20-22)]${
+                  opened ? ' is-open' : ''
+                }`}
                 style={{
                   clipPath: 'polygon(0 0, 100% 0, 50% 100%)',
-                  transformPerspective: 1100,
                   transformStyle: 'preserve-3d',
                   backfaceVisibility: 'hidden',
-                  willChange: 'transform',
                 }}
-                initial={{ rotateX: 0 }}
-                animate={{ rotateX: opened ? -180 : 0 }}
-                transition={{ duration: 1.25, delay: 0.05, ease: [0.45, 0, 0.2, 1] }}
               >
                 <div className="absolute inset-x-0 top-0 h-[1px] bg-[var(--c-255-255-255-70)]" />
                 <svg
@@ -395,40 +389,37 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                     vectorEffect="non-scaling-stroke"
                   />
                 </svg>
-              </motion.div>
+              </div>
 
               {/* 火漆印：真蜡质感 + 锯齿裂缝 + 浮雕雪花，开启时裂成两半散开。
                   投影单独一枚静态椭圆（随开启淡出），避免滤镜包住动画子树逐帧重栅格化 */}
-              <motion.div
+              <div
                 aria-hidden="true"
-                className="noel-wax-shadow pointer-events-none absolute left-1/2 top-1/2 h-[64px] w-[88px] -translate-x-1/2 -translate-y-1/2"
-                initial={false}
-                animate={{ opacity: opened ? 0 : 1 }}
-                transition={{ duration: 0.58, delay: opened ? 0.04 : 0, ease: 'easeInOut' }}
+                className={`noel-wax-shadow noel-wax-shadow-fade pointer-events-none absolute left-1/2 top-1/2 h-[64px] w-[88px] -translate-x-1/2 -translate-y-1/2${
+                  opened ? ' is-fading' : ''
+                }`}
               />
               <div className="pointer-events-none absolute left-1/2 top-1/2 h-[88px] w-[88px] -translate-x-1/2 -translate-y-1/2">
                 {WAX_HALVES.map(half => (
-                  <motion.div
+                  <div
                     key={half.side}
-                    className="absolute inset-0"
-                    style={{ clipPath: half.clip, transformPerspective: 900, willChange: 'transform, opacity' }}
-                    initial={false}
-                    animate={{
-                      opacity: opened ? [1, 1, 0] : 1,
-                      rotateX: opened ? [0, half.tilt, half.tilt * 0.35] : 0,
-                      x: opened ? [0, half.x * 0.16, half.x] : 0,
-                      y: opened ? [0, -5, half.y] : 0,
-                      rotate: opened ? [0, half.r * 0.3, half.r] : 0,
-                      scale: opened ? [1, 1.03, 0.92] : 1,
-                    }}
-                    transition={{
-                      rotateX: { duration: 1.35, delay: opened ? half.delay : 0, times: [0, 0.25, 1], ease: [0.32, 0.72, 0.24, 1] },
-                      x: { duration: 1.35, delay: opened ? half.delay : 0, times: [0, 0.25, 1], ease: [0.32, 0.72, 0.24, 1] },
-                      y: { duration: 1.35, delay: opened ? half.delay : 0, times: [0, 0.25, 1], ease: [0.32, 0.72, 0.24, 1] },
-                      rotate: { duration: 1.35, delay: opened ? half.delay : 0, times: [0, 0.25, 1], ease: [0.32, 0.72, 0.24, 1] },
-                      scale: { duration: 1.35, delay: opened ? half.delay : 0, times: [0, 0.25, 1], ease: [0.32, 0.72, 0.24, 1] },
-                      opacity: { duration: 1.35, delay: opened ? half.delay : 0, times: [0, 0.7, 1], ease: 'easeIn' },
-                    }}
+                    className={`absolute inset-0${
+                      opened ? ' noel-wax-half is-open' : ''
+                    }`}
+                    style={
+                      {
+                        clipPath: half.clip,
+                        '--wax-x-mid': `${half.x * 0.16}px`,
+                        '--wax-y-mid': '-5px',
+                        '--wax-r-mid': `${half.r * 0.3}deg`,
+                        '--wax-rx-mid': `${half.tilt}deg`,
+                        '--wax-x-end': `${half.x}px`,
+                        '--wax-y-end': `${half.y}px`,
+                        '--wax-r-end': `${half.r}deg`,
+                        '--wax-rx-end': `${half.tilt * 0.35}deg`,
+                        '--wax-delay': `${half.delay}s`,
+                      } as CSSProperties
+                    }
                   >
                     <div
                       className="absolute inset-0"
@@ -456,7 +447,7 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                         <WaxSnowflake className="h-[38px] w-[38px]" />
                       </span>
                     </div>
-                  </motion.div>
+                  </div>
                 ))}
               </div>
             </div>
@@ -464,53 +455,40 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
             {/* 金屑 / 星屑 */}
             <div className="pointer-events-none absolute left-1/2 top-1/2">
               {GOLD_DUST.map((dust, index) => (
-                <motion.span
+                <span
                   key={index}
-                  className="noel-dust absolute rounded-full"
-                  style={{
-                    width: dust.size * 3.2,
-                    height: dust.size * 3.2,
-                    willChange: 'transform, opacity',
-                  }}
-                  initial={{ opacity: 0, x: 0, y: 0, scale: 0.4 }}
-                  animate={{
-                    opacity: opened ? [0, 0.88, 0] : 0,
-                    x: opened ? [0, dust.sway + dust.x * 0.3, dust.x] : 0,
-                    y: opened ? [0, dust.y * 0.55, dust.y] : 0,
-                    scale: opened ? [0.5, 1, 0.55] : 0.4,
-                  }}
-                  transition={{
-                    duration: 1.8,
-                    delay: opened ? 0.55 + dust.delay : 0,
-                    times: [0, 0.42, 1],
-                    ease: 'easeOut',
-                  }}
+                  className={`noel-dust absolute rounded-full${
+                    opened ? ' is-flying' : ''
+                  }`}
+                  style={
+                    {
+                      width: dust.size * 3.2,
+                      height: dust.size * 3.2,
+                      '--dust-x': `${dust.x}px`,
+                      '--dust-y': `${dust.y}px`,
+                      '--dust-x-mid': `${dust.sway + dust.x * 0.3}px`,
+                      '--dust-y-mid': `${dust.y * 0.55}px`,
+                      '--dust-delay': `${0.55 + dust.delay}s`,
+                    } as CSSProperties
+                  }
                 />
               ))}
             </div>
-          </motion.div>
+          </div>
 
           {/* 信纸：居中弹层，长信在纸面内部滚动 */}
-          <motion.div
-            className="absolute inset-0 z-10 flex items-center justify-center"
-            style={{ willChange: 'transform, opacity' }}
-            initial={false}
-            animate={{
-              y: opened ? 0 : 120,
-              opacity: opened ? 1 : 0,
-              scale: opened ? 1 : 0.93,
-            }}
-            transition={{
-              y: { duration: 1.3, delay: opened ? 0.95 : 0, ease: [0.16, 1, 0.3, 1] },
-              scale: { duration: 1.3, delay: opened ? 0.95 : 0, ease: [0.16, 1, 0.3, 1] },
-              opacity: { duration: 0.35, delay: opened ? 0.95 : 0, ease: 'easeOut' },
-            }}
+          <div
+            className={`noel-letter-shell absolute inset-0 z-10 flex items-center justify-center${
+              opened ? ' is-open' : ''
+            }`}
           >
             {/* 外层不裁剪，贴纸可以粘在纸边、露出半截；内部滚动区仍由 article 裁剪 */}
             <div className="relative w-full">
+              {/* 信纸投影放在不随 scale 变化的外层，避开动画时的重栅格化 */}
+              <div aria-hidden="true" className="noel-paper-shadow" />
               <article className="noel-paper relative flex max-h-[min(82svh,38rem)] w-full flex-col overflow-hidden rounded-[7px]">
               <SnowWatermark className="pointer-events-none absolute -bottom-[74px] -right-[62px] h-40 w-40 text-[var(--noel-paper-ink)] opacity-[.105]" />
-              {revealed ? <LetterStickerLayer layer="inner" revealed /> : null}
+              {stickerBatch > 1 ? <LetterStickerLayer layer="inner" /> : null}
               <SnowWatermark className="pointer-events-none absolute -left-16 -top-16 h-36 w-36 text-[var(--noel-paper-ink)] opacity-[.085]" />
 
               {/* 卡纸细边与四角角花：压深金棕细线，压在纸纹之上、文字之下 */}
@@ -569,17 +547,15 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                 </div>
               </div>
               </article>
-              {revealed ? <LetterStickerLayer layer="outer" revealed /> : null}
+              {stickerBatch > 0 ? <LetterStickerLayer layer="outer" /> : null}
             </div>
-          </motion.div>
+          </div>
         </div>
 
-        <motion.div
-          className="relative mt-5 w-full max-w-[min(90vw,34rem)]"
-          initial={false}
-          animate={{ opacity: revealed ? 1 : 0, y: revealed ? 0 : 8 }}
-          transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
-          style={{ pointerEvents: revealed ? 'auto' : 'none' }}
+        <div
+          className={`noel-letter-cta relative mt-5 w-full max-w-[min(90vw,34rem)]${
+            revealed ? ' is-shown' : ''
+          }`}
         >
           <p className="mb-3 text-center text-[11px] leading-relaxed tracking-[0.08em] text-[var(--noel-mint-faint)]">
             收下这封信，让名字落进今夜的极光。
@@ -600,9 +576,9 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
               </>
             )}
           </button>
-        </motion.div>
+        </div>
       </div>
-    </motion.section>
+    </section>
   );
 };
 
