@@ -85,7 +85,7 @@
 
 - 令牌唯一来源：`client/src/noel-theme.css` 的 `:root` 变量，React 层与 iframe 场景层（`client/public/experience/assets/style.css`）共用同一套色值语义；新增界面只引用令牌，不写新字面量。
 - **className 里禁止出现 `rgba(...)` / `rgb(...)`**：平台在提交时会把 Tailwind 任意值中的 `rgba(10,21,18,.66)` 自动改写成 `rgba(10_21_18_0.66)`，而后者不是合法 CSS，颜色会整片失效（浏览器计算值为 transparent，且不报错）。半透明色一律引用 `--c-<r>-<g>-<b>-<alpha×100>` 令牌（如 `bg-[var(--c-10-21-18-66)]`），令牌本体在 `noel-theme.css` 里写 `rgba()`；需要新色阶时先加令牌再引用。
-- 弹层令牌：`--noel-scrim`（暗化 .26）、`--noel-scrim-blur`（3px 景深，只压一层薄雾，背后的树与极光要看得清）、`--noel-vignette`（暗角，中心 54% 保持透明）；纸面装饰用 `--noel-gold-emboss` #b08a4e。
+- 弹层令牌：`--noel-scrim`（纯静态径向渐变，**禁止再加 `backdrop-filter`**，它会叠在持续渲染的 WebGL 树上每帧整屏重采样）、`--noel-vignette`（暗角，中心 54% 保持透明）；卡片用 `.noel-glass-flat`（无 backdrop-filter 的深底渐变）与 `.noel-glass`（仅静态面板用）；纸面装饰用 `--noel-gold-emboss` #b08a4e。
 - **色值**：底 `--noel-ink #0a1512`（至 `#0f1f18`）、主文字暖象牙白 `--noel-ivory #f0ece2`、强调香槟金 `--noel-gold #d8b477` / `--noel-gold-hi #e6cfa4`、辅助银绿 `--noel-mint #9eb3a5`、信纸 `--noel-paper #f4ecdd`、火漆 `--noel-wax #7a2f33`。极光与星尘保持冷调，粒子加少量暖金点缀。
 - **玻璃面板**：半透明深底 + 1px `rgba(216,180,119,.18)` 暖边 + `0 1px 0 rgba(255,255,255,.04)` 内发光 + 背景模糊，统一走 `.noel-glass`；不再使用偏亮的渐变绿边框。
 - **字族**：标题与信纸用 `--noel-serif`（Georgia / Songti SC / Noto Serif SC 系统衬线），正文仍用 `"Avenir Next", "PingFang SC"` 无衬线；中文标题在深底上视觉偏重属正常，不要加粗或换手写体。
@@ -97,26 +97,28 @@
 
 ## 开信动效时序（`LetterExperience.tsx`）
 
-- 开信是**浮在圣诞树前面的半透明弹层**，不是整屏墨绿底：遮罩用 `.noel-scrim`（`--noel-scrim` 暗化 + `--noel-scrim-blur` 景深）与 `.noel-vignette` 暗角，背后的树、极光与粒子始终可见且不被重置。取信加载态、失败态同样走 `.noel-scrim`。
+- 开信是**浮在圣诞树前面的半透明弹层**，不是整屏墨绿底：遮罩用 `.noel-scrim`（静态渐变暗化）与 `.noel-vignette` 暗角，背后的树、极光与粒子始终可见且不被重置。取信加载态、失败态卡片走 `.noel-glass-flat`。
+- 帧动画只允许动 `transform` / `opacity`，并给动画外层加 `will-change`；禁止在动画子树上挂 CSS `filter` / `backdrop-filter` / `box-shadow` 补间（会逐帧重新栅格化整棵子树）。
 - 信封与信纸是居中卡片：宽 `min(92vw, 35rem)`、高不超过 `82svh`、长信在纸面内部滚动；进出场为淡入 + 轻微 scale，信纸从信封下方 106px 处滑出（`ease [0.16,1,0.3,1]`）。
 - 信封细节：外缘细金边 + 内缩 3px 的第二道金线（烫金卡纸感）、四折线用 `rgba(126,100,62,.34)` / `strokeWidth .8` 的极淡细线、左下与右上各一枝松线、火漆右下方一小枝冬青（`HollySprig`）、`OPEN ME` 为 8px 衬线 + 0.44em 字距。
-- 阶段：信封（纸色 + 细金边 + 折边 + 松枝/小星装饰 + 火漆印）→ 开启动画 → 信纸展开 → 「收下」按钮淡入；总时长约 2.2 秒。
-- 首次挂载 260ms 置 `opened`：封盖 `rotateX -180°` 0.95s（`backfaceVisibility: hidden`，转过 90° 后自然消失，不出现竖起来的大三角）、火漆印裂成两半沿锯齿缝向外散开 0.95s（先飞出、0.56s 后才淡出）、金屑粒子上浮约 1.25s；信封整体在开启后 0.4s 起用 0.85s 淡出并轻微缩小。
-- 信纸延后 0.6s 起步，位移与缩放 0.88s，不透明度只用 0.18s 快速到位——**先不透明再移动**，避免与信封交叉淡入出现半透明叠影。
-- 1.65s 时 `revealed` 置位，信封与顶部文案淡出、「收下」按钮淡入；按钮 hover 叠一层浅金填充。
-- 火漆印是 24 点不规则多边形（`WAX_BLOB`）+ 深红径向渐变（`#ab4a4a` → `#6b2529` → `#341013`）+ `repeating-conic-gradient` 的细密蜡纹 + 蜡缘内阴影 + 外圈高光 + 中心六瓣雪花浮雕（`WaxSnowflake`，主臂穿心、臂上分短枝）；两半共用一条锯齿分界（`WAX_SPLIT`），开时先各自 `rotateX` 翘起（左 13° / 右 -11°），再向两侧滑落，右半延后 70ms，0.6s 后才淡出；阴影挂在未裁剪的外层容器上（`drop-shadow`），否则 `clip-path` 会把阴影裁成方块。
-- 金屑 20 颗：尺寸 1.5~4px，各自带横向摆幅（`sway`）与不同延迟，`times: [0, .42, 1]` 先亮起再慢慢淡掉，不会整齐地同时消失。
+- 阶段：信封（纸色 + 细金边 + 折边 + 松枝/小星装饰 + 火漆印）→ 开启动画 → 信纸展开 → 「收下」按钮淡入；总时长约 3.2 秒。
+- 首次挂载 420ms 置 `opened`：封盖 `rotateX -180°` 1.25s（delay 0.05、`ease [0.45,0,0.2,1]`，`backfaceVisibility: hidden`）、火漆印裂成两半 1.35s（前 25% 翘起、随后滑落，右半 delay +80ms，最后 30% 淡出）、金屑从 `opened + 0.55s` 起上浮 1.8s；信封整体在 `opened + 0.7s` 起用 0.9s 只淡出 `opacity` 与 `y 0→18px`（不改 scale）。
+- 信纸在 `opened + 0.95s` 起步，`y 120→0`、`scale 0.93→1` 1.3s，不透明度只用 0.35s 快速到位——**先不透明再移动**，避免与信封交叉淡入出现半透明叠影。
+- 挂载后约 2600ms 置 `revealed`，顶部文案与信封淡出、「收下」按钮淡入，随后才挂载贴纸层。
+- 火漆印是 24 点不规则多边形（`WAX_BLOB`）+ 深红径向渐变（`#ab4a4a` → `#6b2529` → `#341013`）+ `repeating-conic-gradient` 的细密蜡纹 + 蜡缘内阴影 + 外圈高光 + 中心六瓣雪花浮雕（`WaxSnowflake`：`WaxArms` 画两遍，错位 0.9 的暗红层 + 亮白层做浮雕，不用 CSS filter）；两半共用一条锯齿分界（`WAX_SPLIT`）；投影是一枚独立的静态椭圆 `.noel-wax-shadow`（`opened` 后 0.58s 淡出），不再用 `drop-shadow` 包住动画子树。
+- 金屑 20 颗：`.noel-dust` 用 radial-gradient 光点（不用 box-shadow），尺寸 4.8~12.8px，各自带横向摆幅（`sway`）与不同延迟，`times: [0, .42, 1]` 先亮起再慢慢淡掉，不会整齐地同时消失。
 - 米白纸上的装饰一律用 `--noel-gold-emboss`（压深的金棕），香槟金在纸上几乎看不见；信纸水印雪花透明度 0.05~0.07，外移到四角之外，不压文字。
 - 窄屏（375px）下信封宽度 `min(90vw, 37rem)`、字号用 clamp，不得横向溢出。
 
 ## 信纸贴纸层（`letter-stickers.tsx`）
 
 - 导出 `LetterStickerLayer({ layer, revealed })`，信纸展开后浮出 12 类手写内联 SVG 贴纸：tree / bell / snowA / snowB / snowC / hat / sock / ginger / reindeer / santa / star5 / star4。
-- 模切白边走 SVG 滤镜：`feMorphology(dilate 2.6)` + `feFlood(--noel-paper)` + `feComposite/feMerge`，纸白描边随图形外扩；外层 span 再叠 `drop-shadow(0 2px 3px var(--c-60-44-20-22))` 做贴纸投影。
+- 模切白边走 SVG 滤镜：`feMorphology(dilate 2.6)` + `feFlood(--noel-paper)` + `feComposite/feMerge`，投影也在这条链里用 `feDropShadow` 完成；HTML 外层**禁止**再挂 CSS `filter: drop-shadow`（无限旋转动画下会逐帧重算）。
+- 每个实例的滤镜 id 必须唯一（`StickerBase` 里用 `useId()` 加后缀），同类贴纸共用一个 id 会让合成器重复计算。
 - 两层挂载：外层在 `article` 外的 `relative w-full` 包装里（`z-[3]`、不裁剪、奶白色调，允许粘在纸边露出半截）；内层在 `article` 内（`z-[1]`、金色调，文字容器为 `z-[2]`，贴纸不压字）。外层包裹是必需的，`article` 自身 `overflow-hidden` 只为裁剪内部滚动区。
-- 坐标是四套固定列表：`DESKTOP_OUTER`(7，露半截在纸边外) / `DESKTOP_INNER`(9，16~34px 贴在纸面留白) / `COMPACT_OUTER`(3) / `COMPACT_INNER`(4，≤18px)，`max-width: 699px` 走窄屏两套；禁止随机坐标，改版直接调列表。底部两枚压到 `-26` / `-27`（窄屏 `-18`），避免压到落款与日期。
-- **内侧贴纸与文字零交集是硬约束**：正文列左右各只有 `px-5`/`sm:px-8` 的窄条（窄屏 20px、桌面 32px），长信在 scrollTop=0 时正文会一直排到裁剪底边，所以内侧只能落在标题带（`A LETTER FOR YOU` 两侧、分隔线以上）与左右窄条内；底部带只在滚到底时才空出来，不能依赖。改坐标后必须量测：`Range.getClientRects()` 取逐行字形行盒（不是 `p` 的元素盒，元素盒含段间距与溢出空白会误报）算交集，桌面顶/底、短信、375 顶/底五个状态都要为 0。内层呼吸 ±0.65°、外层 ±1.3°，内层 opacity .78~.86、外层 .9。
-- 入场：`revealed` 后逐枚 `scale .8 → 1`、opacity 到该枚设定值，delay 递增 0.07s、单枚 0.26s（`ease [0.34,1.4,0.52,1]`）；之后 ±1.3° 慢呼吸旋转，周期 6.4~9.1s 错开；`prefers-reduced-motion` 下全部动画取消、直接显示。
+- 坐标是四套固定列表：`DESKTOP_OUTER`(7，露半截在纸边外) / `DESKTOP_INNER`(9，16~34px 贴在纸面留白) / `COMPACT_OUTER`(1) / `COMPACT_INNER`(4，≤18px)，`max-width: 699px` 走窄屏两套；禁止随机坐标，改版直接调列表。桌面底部两枚压到 `-26` / `-27`，避免压到落款与日期；窄屏底部两枚会压到「收下」按钮，只保留右上角那枚。
+- **内侧贴纸与文字零交集是硬约束**：正文列左右各只有 `px-5`/`sm:px-8` 的窄条（窄屏 20px、桌面 32px），长信在 scrollTop=0 时正文会一直排到裁剪底边，所以内侧只能落在标题带（`A LETTER FOR YOU` 两侧、分隔线以上）与左右窄条内；底部带只在滚到底时才空出来，不能依赖。改坐标后必须量测：`Range.getClientRects()` 取逐行字形行盒（不是 `p` 的元素盒，元素盒含段间距与溢出空白会误报）算交集，桌面顶/底、短信、375 顶/底五个状态都要为 0。内层 opacity .78~.86、外层 .9；内侧不呼吸，只有外侧 ±1.3°。
+- 入场：贴纸层在 `revealed` 为真时才挂载（信封阶段不占 GPU），逐枚 `scale .8 → 1`、opacity 到该枚设定值，delay 递增 0.07s、单枚 0.3s（`ease [0.34,1.4,0.52,1]`）；之后只有外侧 7 枚做 ±1.3° 慢呼吸（内侧静态），周期 6.4~9.1s 错开、挂载后 1.2s 起摆；`prefers-reduced-motion` 下全部动画取消、直接显示。
 - 贴纸一律 `pointer-events-none` + `aria-hidden`；内层贴纸是 `article` 的绝对定位子元素，长信滚动（滚动发生在内部内容容器）时贴纸不动。
 - 贴纸色值令牌：`--noel-sticker-pine-deep` / `red-deep` / `gold-deep` / `gold-light` / `ginger` / `ginger-deep`，配 `--noel-paper-pine`、`--noel-paper-shade`；新增贴纸配色先进令牌再用。
 

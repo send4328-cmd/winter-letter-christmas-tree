@@ -36,7 +36,7 @@ const ShareStatusOverlay = ({
         role="status"
         className="noel-scrim fixed inset-0 z-40 flex items-center justify-center px-5"
       >
-        <div className="noel-glass flex w-[min(88vw,20rem)] flex-col items-center rounded-2xl px-6 py-6 text-center">
+        <div className="noel-glass-flat flex w-[min(88vw,20rem)] flex-col items-center rounded-2xl px-6 py-6 text-center">
           <div className="relative grid h-[62px] w-[62px] place-items-center">
             <span className="absolute inset-0 rounded-full border border-[var(--noel-gold-line)]" />
             <span className="absolute inset-0 animate-[spin_3.2s_linear_infinite] rounded-full border border-transparent border-t-[var(--noel-gold)] border-r-[var(--c-216-180-119-32)]" />
@@ -108,7 +108,7 @@ const ShareStatusOverlay = ({
 
   return (
     <div className="noel-scrim fixed inset-0 z-40 flex items-center justify-center px-5">
-      <div className="noel-glass w-full max-w-[23rem] rounded-2xl py-7 px-6 text-center">
+      <div className="noel-glass-flat w-full max-w-[23rem] rounded-2xl py-7 px-6 text-center">
         <p className="noel-eyebrow">WINTER LETTER</p>
         <h2 className="noel-title mt-3 text-[22px] leading-snug tracking-[0.06em]">
           {title}

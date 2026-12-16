@@ -74,7 +74,7 @@ const WAX_HALVES = [
     y: -11,
     r: 17,
     tilt: -11,
-    delay: 0.07,
+    delay: 0.08,
   },
 ];
 
@@ -137,30 +137,37 @@ const SmallStar = ({ className }: { className?: string }) => (
 );
 
 // 火漆中心压印：六瓣雪花，主臂穿过中心连成一朵，臂上再分短枝。
+// 浮雕感全用 SVG 自身描边表达（暗底 + 亮面两层），不在动画节点上挂 CSS 滤镜。
+const WaxArms = ({ deep }: { deep?: boolean }) =>
+  [0, 60, 120].map(angle => (
+    <g key={angle} transform={`rotate(${angle} 20 20)`}>
+      <path
+        d="M20 5.4v29.2"
+        stroke={deep ? 'rgba(38,8,10,0.5)' : 'rgba(255,240,222,0.95)'}
+        strokeWidth="1.15"
+        strokeLinecap="round"
+      />
+      <path
+        d="M20 11.2l-3.5 3.5M20 11.2l3.5 3.5M20 28.8l-3.5-3.5M20 28.8l3.5 3.5"
+        stroke={deep ? 'rgba(38,8,10,0.42)' : 'rgba(255,242,228,0.84)'}
+        strokeWidth="0.85"
+        strokeLinecap="round"
+      />
+      <path
+        d="M20 17.4l-2.2 2.2M20 17.4l2.2 2.2"
+        stroke={deep ? 'rgba(38,8,10,0.32)' : 'rgba(255,246,232,0.6)'}
+        strokeWidth="0.7"
+        strokeLinecap="round"
+      />
+    </g>
+  ));
+
 const WaxSnowflake = ({ className }: { className?: string }) => (
   <svg aria-hidden="true" viewBox="0 0 40 40" fill="none" className={className}>
-    {[0, 60, 120].map(angle => (
-      <g key={angle} transform={`rotate(${angle} 20 20)`}>
-        <path
-          d="M20 5.4v29.2"
-          stroke="rgba(255,240,222,0.95)"
-          strokeWidth="1.15"
-          strokeLinecap="round"
-        />
-        <path
-          d="M20 11.2l-3.5 3.5M20 11.2l3.5 3.5M20 28.8l-3.5-3.5M20 28.8l3.5 3.5"
-          stroke="rgba(255,242,228,0.84)"
-          strokeWidth="0.85"
-          strokeLinecap="round"
-        />
-        <path
-          d="M20 17.4l-2.2 2.2M20 17.4l2.2 2.2"
-          stroke="rgba(255,246,232,0.6)"
-          strokeWidth="0.7"
-          strokeLinecap="round"
-        />
-      </g>
-    ))}
+    <g transform="translate(0 0.9)" opacity="0.85">
+      <WaxArms deep />
+    </g>
+    <WaxArms />
     <circle cx="20" cy="20" r="2.4" stroke="rgba(255,246,232,0.88)" strokeWidth="0.85" />
     <circle cx="20" cy="20" r="0.95" fill="rgba(255,246,232,0.82)" />
   </svg>
@@ -260,8 +267,8 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
   const [dateLabel] = useState(formatToday);
 
   useEffect(() => {
-    const openTimer = window.setTimeout(() => setOpened(true), 260);
-    const revealTimer = window.setTimeout(() => setRevealed(true), 1650);
+    const openTimer = window.setTimeout(() => setOpened(true), 420);
+    const revealTimer = window.setTimeout(() => setRevealed(true), 2600);
     return () => {
       window.clearTimeout(openTimer);
       window.clearTimeout(revealTimer);
@@ -278,9 +285,10 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
     <motion.section
       aria-label="冬日来信"
       className="fixed inset-0 z-[45] flex items-center justify-center px-4 py-6 text-[var(--noel-ivory)]"
+      style={{ willChange: 'opacity' }}
       initial={{ opacity: 0 }}
       animate={{ opacity: leaving ? 0 : 1 }}
-      transition={{ duration: 0.28, ease: 'easeOut' }}
+      transition={{ duration: 0.3, ease: 'easeOut' }}
     >
       {/* 柔和暗化 + 景深：圣诞树与极光仍透在背后，不做不透明墨绿底 */}
       <div aria-hidden="true" className="noel-scrim absolute inset-0" />
@@ -289,17 +297,13 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
         className="noel-vignette pointer-events-none absolute inset-0"
       />
 
-      <motion.div
-        className="relative z-10 flex w-full max-w-[min(92vw,35rem)] flex-col items-center"
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: leaving ? 0 : 1, scale: leaving ? 0.975 : 1 }}
-        transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
-      >
+      <div className="relative z-10 flex w-full max-w-[min(92vw,35rem)] flex-col items-center">
         <motion.header
           className="mb-4 text-center sm:mb-5"
+          style={{ willChange: 'transform, opacity' }}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: revealed ? 0 : 1, y: revealed ? -6 : 0 }}
-          transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+          transition={{ duration: 0.7, ease: [0.23, 1, 0.32, 1] }}
         >
           <p className="noel-eyebrow">A LETTER IN THE AURORA</p>
           <h2 className="noel-title mt-2 text-[clamp(15.5px,3.9vw,18.5px)] tracking-[0.14em] text-[var(--noel-gold-hi)]">
@@ -312,17 +316,19 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
           <motion.div
             aria-hidden="true"
             className="relative w-full"
-            initial={false}
-            animate={{
-              opacity: revealed ? 0 : opened ? 0 : 1,
-              scale: revealed ? 0.93 : opened ? 0.97 : 1,
-              y: revealed ? 24 : opened ? 14 : 0,
-            }}
-            transition={{
-              opacity: { duration: 0.42, delay: opened ? 0.4 : 0, ease: 'easeInOut' },
-              scale: { duration: 0.85, delay: opened ? 0.4 : 0, ease: [0.23, 1, 0.32, 1] },
-              y: { duration: 0.85, delay: opened ? 0.4 : 0, ease: [0.23, 1, 0.32, 1] },
-            }}
+            style={{ willChange: 'transform, opacity' }}
+            initial={{ opacity: 0, y: 10 }}
+            animate={
+              opened ? { opacity: 0, y: 18 } : { opacity: 1, y: 0 }
+            }
+            transition={
+              opened
+                ? {
+                    opacity: { duration: 0.9, delay: 0.7, ease: 'easeInOut' },
+                    y: { duration: 0.9, delay: 0.7, ease: [0.23, 1, 0.32, 1] },
+                  }
+                : { duration: 0.4, ease: [0.23, 1, 0.32, 1] }
+            }
           >
             <div className="relative aspect-[3/2]">
               <div className="absolute inset-0 rounded-[12px] border border-[var(--c-216-180-119-62)] bg-[linear-gradient(158deg,#f7eddb,#eadfc4_52%,#d8caa9)] shadow-[0_30px_70px_var(--c-0-0-0-62),inset_0_0_0_1px_var(--c-255-255-255-50),inset_0_1px_0_var(--c-255-255-255-86)]" />
@@ -368,10 +374,11 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                   transformPerspective: 1100,
                   transformStyle: 'preserve-3d',
                   backfaceVisibility: 'hidden',
+                  willChange: 'transform',
                 }}
                 initial={{ rotateX: 0 }}
                 animate={{ rotateX: opened ? -180 : 0 }}
-                transition={{ duration: 0.95, delay: 0.12, ease: [0.4, 0, 0.25, 1] }}
+                transition={{ duration: 1.25, delay: 0.05, ease: [0.45, 0, 0.2, 1] }}
               >
                 <div className="absolute inset-x-0 top-0 h-[1px] bg-[var(--c-255-255-255-70)]" />
                 <svg
@@ -390,16 +397,24 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                 </svg>
               </motion.div>
 
-              {/* 火漆印：真蜡质感 + 锯齿裂缝 + 浮雕雪花，开启时裂成两半散开 */}
-              <div className="pointer-events-none absolute left-1/2 top-1/2 h-[88px] w-[88px] -translate-x-1/2 -translate-y-1/2 [filter:drop-shadow(0_5px_10px_var(--c-38-12-12-50))_drop-shadow(0_10px_18px_var(--c-0-0-0-34))]">
+              {/* 火漆印：真蜡质感 + 锯齿裂缝 + 浮雕雪花，开启时裂成两半散开。
+                  投影单独一枚静态椭圆（随开启淡出），避免滤镜包住动画子树逐帧重栅格化 */}
+              <motion.div
+                aria-hidden="true"
+                className="noel-wax-shadow pointer-events-none absolute left-1/2 top-1/2 h-[64px] w-[88px] -translate-x-1/2 -translate-y-1/2"
+                initial={false}
+                animate={{ opacity: opened ? 0 : 1 }}
+                transition={{ duration: 0.58, delay: opened ? 0.04 : 0, ease: 'easeInOut' }}
+              />
+              <div className="pointer-events-none absolute left-1/2 top-1/2 h-[88px] w-[88px] -translate-x-1/2 -translate-y-1/2">
                 {WAX_HALVES.map(half => (
                   <motion.div
                     key={half.side}
                     className="absolute inset-0"
-                    style={{ clipPath: half.clip, transformPerspective: 900 }}
+                    style={{ clipPath: half.clip, transformPerspective: 900, willChange: 'transform, opacity' }}
                     initial={false}
                     animate={{
-                      opacity: opened ? 0 : 1,
+                      opacity: opened ? [1, 1, 0] : 1,
                       rotateX: opened ? [0, half.tilt, half.tilt * 0.35] : 0,
                       x: opened ? [0, half.x * 0.16, half.x] : 0,
                       y: opened ? [0, -5, half.y] : 0,
@@ -407,12 +422,12 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                       scale: opened ? [1, 1.03, 0.92] : 1,
                     }}
                     transition={{
-                      rotateX: { duration: 0.95, delay: opened ? half.delay : 0, times: [0, 0.3, 1], ease: [0.32, 0.72, 0.24, 1] },
-                      x: { duration: 0.95, delay: opened ? half.delay : 0, times: [0, 0.3, 1], ease: [0.32, 0.72, 0.24, 1] },
-                      y: { duration: 0.95, delay: opened ? half.delay : 0, times: [0, 0.3, 1], ease: [0.32, 0.72, 0.24, 1] },
-                      rotate: { duration: 0.95, delay: opened ? half.delay : 0, times: [0, 0.3, 1], ease: [0.32, 0.72, 0.24, 1] },
-                      scale: { duration: 0.95, delay: opened ? half.delay : 0, times: [0, 0.3, 1], ease: [0.32, 0.72, 0.24, 1] },
-                      opacity: { duration: 0.3, delay: opened ? 0.6 + half.delay : 0, ease: 'easeIn' },
+                      rotateX: { duration: 1.35, delay: opened ? half.delay : 0, times: [0, 0.25, 1], ease: [0.32, 0.72, 0.24, 1] },
+                      x: { duration: 1.35, delay: opened ? half.delay : 0, times: [0, 0.25, 1], ease: [0.32, 0.72, 0.24, 1] },
+                      y: { duration: 1.35, delay: opened ? half.delay : 0, times: [0, 0.25, 1], ease: [0.32, 0.72, 0.24, 1] },
+                      rotate: { duration: 1.35, delay: opened ? half.delay : 0, times: [0, 0.25, 1], ease: [0.32, 0.72, 0.24, 1] },
+                      scale: { duration: 1.35, delay: opened ? half.delay : 0, times: [0, 0.25, 1], ease: [0.32, 0.72, 0.24, 1] },
+                      opacity: { duration: 1.35, delay: opened ? half.delay : 0, times: [0, 0.7, 1], ease: 'easeIn' },
                     }}
                   >
                     <div
@@ -436,8 +451,8 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                             'inset 0 0 0 1px rgba(255,206,178,0.18), inset 0 2px 8px rgba(255,188,158,0.10), inset 0 -3px 9px rgba(0,0,0,0.22)',
                         }}
                       />
-                      {/* 中心压印：六瓣雪花浮雕，亮面朝上、暗面朝下 */}
-                      <span className="absolute inset-0 grid place-items-center [filter:drop-shadow(0_1px_1px_var(--c-40-8-10-90))_drop-shadow(0_-1px_0_var(--c-255-238-216-42))]">
+                      {/* 中心压印：六瓣雪花浮雕，亮面朝上、暗面朝下（浮雕在 SVG 内完成） */}
+                      <span className="absolute inset-0 grid place-items-center">
                         <WaxSnowflake className="h-[38px] w-[38px]" />
                       </span>
                     </div>
@@ -451,11 +466,11 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
               {GOLD_DUST.map((dust, index) => (
                 <motion.span
                   key={index}
-                  className="absolute rounded-full bg-[var(--noel-gold-hi)]"
+                  className="noel-dust absolute rounded-full"
                   style={{
-                    width: dust.size,
-                    height: dust.size,
-                    boxShadow: '0 0 8px rgba(230,207,164,0.85)',
+                    width: dust.size * 3.2,
+                    height: dust.size * 3.2,
+                    willChange: 'transform, opacity',
                   }}
                   initial={{ opacity: 0, x: 0, y: 0, scale: 0.4 }}
                   animate={{
@@ -465,8 +480,8 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                     scale: opened ? [0.5, 1, 0.55] : 0.4,
                   }}
                   transition={{
-                    duration: 1.35,
-                    delay: opened ? 0.36 + dust.delay : 0,
+                    duration: 1.8,
+                    delay: opened ? 0.55 + dust.delay : 0,
                     times: [0, 0.42, 1],
                     ease: 'easeOut',
                   }}
@@ -478,23 +493,24 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
           {/* 信纸：居中弹层，长信在纸面内部滚动 */}
           <motion.div
             className="absolute inset-0 z-10 flex items-center justify-center"
+            style={{ willChange: 'transform, opacity' }}
             initial={false}
             animate={{
-              y: opened ? 0 : 106,
+              y: opened ? 0 : 120,
               opacity: opened ? 1 : 0,
-              scale: opened ? 1 : 0.9,
+              scale: opened ? 1 : 0.93,
             }}
             transition={{
-              y: { duration: 0.9, delay: opened ? 0.58 : 0, ease: [0.16, 1, 0.3, 1] },
-              scale: { duration: 0.9, delay: opened ? 0.58 : 0, ease: [0.16, 1, 0.3, 1] },
-              opacity: { duration: 0.2, delay: opened ? 0.6 : 0, ease: 'easeOut' },
+              y: { duration: 1.3, delay: opened ? 0.95 : 0, ease: [0.16, 1, 0.3, 1] },
+              scale: { duration: 1.3, delay: opened ? 0.95 : 0, ease: [0.16, 1, 0.3, 1] },
+              opacity: { duration: 0.35, delay: opened ? 0.95 : 0, ease: 'easeOut' },
             }}
           >
             {/* 外层不裁剪，贴纸可以粘在纸边、露出半截；内部滚动区仍由 article 裁剪 */}
             <div className="relative w-full">
               <article className="noel-paper relative flex max-h-[min(82svh,38rem)] w-full flex-col overflow-hidden rounded-[7px]">
               <SnowWatermark className="pointer-events-none absolute -bottom-[74px] -right-[62px] h-40 w-40 text-[var(--noel-paper-ink)] opacity-[.105]" />
-              <LetterStickerLayer layer="inner" revealed={revealed} />
+              {revealed ? <LetterStickerLayer layer="inner" revealed /> : null}
               <SnowWatermark className="pointer-events-none absolute -left-16 -top-16 h-36 w-36 text-[var(--noel-paper-ink)] opacity-[.085]" />
 
               {/* 卡纸细边与四角角花：压深金棕细线，压在纸纹之上、文字之下 */}
@@ -553,7 +569,7 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
                 </div>
               </div>
               </article>
-              <LetterStickerLayer layer="outer" revealed={revealed} />
+              {revealed ? <LetterStickerLayer layer="outer" revealed /> : null}
             </div>
           </motion.div>
         </div>
@@ -585,7 +601,7 @@ const LetterExperience = ({ letter, onAccept }: LetterExperienceProps) => {
             )}
           </button>
         </motion.div>
-      </motion.div>
+      </div>
     </motion.section>
   );
 };

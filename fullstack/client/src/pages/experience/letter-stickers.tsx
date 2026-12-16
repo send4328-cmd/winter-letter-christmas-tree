@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 
@@ -35,6 +35,8 @@ interface Placement {
 
 // 模切白边：把整枚图形的 alpha 外扩一圈纸白色，再叠回原图，
 // 得到干净的 2px 白边（贴纸贴在米白信纸上时仍能看出边缘）。
+// 投影也在这条滤镜链里完成，动画节点上不再挂 CSS filter。
+// 每个实例的 filter id 必须唯一，否则同类贴纸共用同一份滤镜会让合成器重复计算。
 const StickerBase = ({
   cutId,
   className,
@@ -43,39 +45,52 @@ const StickerBase = ({
   cutId: string;
   className?: string;
   children: ReactNode;
-}) => (
-  <svg viewBox="0 0 64 64" aria-hidden="true" className={className}>
-    <defs>
-      <filter
-        id={cutId}
-        x="-25%"
-        y="-25%"
-        width="150%"
-        height="150%"
-        colorInterpolationFilters="sRGB"
-      >
-        <feMorphology
-          in="SourceAlpha"
-          operator="dilate"
-          radius="2.6"
-          result="dilated"
-        />
-        <feFlood floodColor="var(--noel-paper)" result="paperColor" />
-        <feComposite
-          in="paperColor"
-          in2="dilated"
-          operator="in"
-          result="cutShape"
-        />
-        <feMerge>
-          <feMergeNode in="cutShape" />
-          <feMergeNode in="SourceGraphic" />
-        </feMerge>
-      </filter>
-    </defs>
-    <g filter={`url(#${cutId})`}>{children}</g>
-  </svg>
-);
+}) => {
+  const rawId = useId();
+  const filterId = `${cutId}-${rawId.replace(/[^a-zA-Z0-9]/gu, '')}`;
+
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true" className={className}>
+      <defs>
+        <filter
+          id={filterId}
+          x="-30%"
+          y="-30%"
+          width="160%"
+          height="168%"
+          colorInterpolationFilters="sRGB"
+        >
+          <feMorphology
+            in="SourceAlpha"
+            operator="dilate"
+            radius="2.6"
+            result="dilated"
+          />
+          <feFlood floodColor="var(--noel-paper)" result="paperColor" />
+          <feComposite
+            in="paperColor"
+            in2="dilated"
+            operator="in"
+            result="cutShape"
+          />
+          <feMerge result="sticker">
+            <feMergeNode in="cutShape" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+          <feDropShadow
+            in="sticker"
+            dx="0"
+            dy="1.4"
+            stdDeviation="1.1"
+            floodColor="rgba(60,44,20,0.24)"
+            floodOpacity="1"
+          />
+        </filter>
+      </defs>
+      <g filter={`url(#${filterId})`}>{children}</g>
+    </svg>
+  );
+};
 
 const TREE_TIERS = [
   'M32 13 41.7 27.2c.9 1.5.1 3.1-1.7 3.1H24c-1.8 0-2.6-1.6-1.7-3.1z',
@@ -725,24 +740,6 @@ const COMPACT_OUTER: Placement[] = [
     style: { top: -11, right: -8 },
     delay: 0,
   },
-  {
-    key: 'c-ginger',
-    type: 'ginger',
-    size: 38,
-    rotate: 7,
-    opacity: 0.9,
-    style: { bottom: -26, left: -8 },
-    delay: 0.07,
-  },
-  {
-    key: 'c-bell',
-    type: 'bell',
-    size: 32,
-    rotate: 7,
-    opacity: 0.9,
-    style: { bottom: -22, right: -7 },
-    delay: 0.14,
-  },
 ];
 
 const COMPACT_INNER: Placement[] = [
@@ -824,7 +821,8 @@ export const LetterStickerLayer = ({ layer, revealed }: StickerLayerProps) => {
         ? COMPACT_OUTER
         : DESKTOP_OUTER;
   const tone: StickerTone = layer === 'inner' ? 'gold' : 'cream';
-  const sway = layer === 'inner' ? 0.65 : 1.3;
+  // 只有外侧一圈贴纸保留慢呼吸；内侧静态，减少同时运行的无限动画
+  const breathe = layer === 'outer' && !reduced;
 
   return (
     <div
@@ -836,11 +834,12 @@ export const LetterStickerLayer = ({ layer, revealed }: StickerLayerProps) => {
       {placements.map((item, index) => (
         <motion.span
           key={item.key}
-          className="absolute block [filter:drop-shadow(0_2px_3px_var(--c-60-44-20-22))]"
+          className="absolute block"
           style={{
             ...item.style,
             width: item.size,
             height: item.size,
+            willChange: 'transform, opacity',
           }}
           initial={
             reduced
@@ -853,26 +852,25 @@ export const LetterStickerLayer = ({ layer, revealed }: StickerLayerProps) => {
               : { opacity: 0, scale: 0.8, rotate: item.rotate }
           }
           transition={{
-            duration: 0.26,
+            duration: 0.3,
             delay: revealed ? item.delay : 0,
             ease: [0.34, 1.4, 0.52, 1],
           }}
         >
           <motion.span
             className="block h-full w-full"
-            initial={reduced ? false : { rotate: 0 }}
-            animate={
-              reduced ? undefined : { rotate: [-sway, sway, -sway] }
-            }
+            style={breathe ? { willChange: 'transform' } : undefined}
+            initial={false}
+            animate={breathe ? { rotate: [-1.3, 1.3, -1.3] } : { rotate: 0 }}
             transition={
-              reduced
-                ? undefined
-                : {
+              breathe
+                ? {
                     duration: 6.4 + (index % 4) * 0.9,
                     repeat: Infinity,
                     ease: 'easeInOut',
-                    delay: item.delay + 0.4,
+                    delay: item.delay + 1.2,
                   }
+                : undefined
             }
           >
             <Sticker type={item.type} tone={tone} />

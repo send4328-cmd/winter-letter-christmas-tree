@@ -119,9 +119,14 @@
   /* 危险 / 删除 */
   --noel-danger: #e0a08a;
 
-  /* 弹层遮罩：只做柔和暗化与景深，背后的圣诞树必须仍可见 */
-  --noel-scrim: rgba(10, 21, 18, 0.26);
-  --noel-scrim-blur: blur(3px) saturate(108%);
+  /* 弹层遮罩：只做柔和暗化与暗角，背后的圣诞树必须仍可见。
+     这里刻意不用 backdrop-filter：它叠在持续重绘的 WebGL 圣诞树上会逐帧整屏重采样。 */
+  --noel-scrim: radial-gradient(
+    ellipse at 50% 44%,
+    rgba(10, 21, 18, 0.12) 0%,
+    rgba(10, 21, 18, 0.46) 78%,
+    rgba(8, 17, 14, 0.54) 100%
+  );
   --noel-vignette: radial-gradient(
     ellipse at 50% 48%,
     transparent 54%,
@@ -136,6 +141,11 @@
     rgba(8, 18, 15, 0.94)
   );
   --noel-glass-blur: saturate(118%) blur(22px);
+  --noel-glass-bg-flat: linear-gradient(
+    180deg,
+    rgba(13, 29, 24, 0.9),
+    rgba(8, 18, 15, 0.94)
+  );
   --noel-inner-hi: inset 0 1px 0 rgba(255, 255, 255, 0.045);
   --noel-shadow-lg: 0 32px 90px rgba(0, 0, 0, 0.72);
   --noel-shadow-md: 0 18px 50px rgba(0, 0, 0, 0.45);
@@ -174,8 +184,34 @@
 
 .noel-scrim {
   background: var(--noel-scrim);
-  -webkit-backdrop-filter: var(--noel-scrim-blur);
-  backdrop-filter: var(--noel-scrim-blur);
+}
+
+/* 取回 / 失败态卡片：同为玻璃观感，但不做背景模糊，避免与背后的 WebGL 争合成器 */
+.noel-glass-flat {
+  border: 1px solid var(--noel-gold-line);
+  background: var(--noel-glass-bg-flat);
+  box-shadow: var(--noel-shadow-lg), var(--noel-inner-hi);
+  transition: opacity 240ms var(--noel-ease);
+}
+
+/* 火漆下方的静态投影：单独一枚淡椭圆，替代动画子树上的 CSS 滤镜阴影 */
+.noel-wax-shadow {
+  background: radial-gradient(
+    closest-side,
+    rgba(38, 12, 12, 0.5) 0%,
+    rgba(38, 12, 12, 0.34) 56%,
+    rgba(38, 12, 12, 0) 100%
+  );
+}
+
+/* 金屑：用光点渐变代替 box-shadow，动画时只剩 transform / opacity */
+.noel-dust {
+  background: radial-gradient(
+    circle,
+    var(--noel-gold-hi) 0%,
+    rgba(230, 207, 164, 0.82) 38%,
+    rgba(230, 207, 164, 0) 72%
+  );
 }
 
 .noel-vignette {
@@ -371,7 +407,8 @@
   .noel-ghost,
   .noel-input,
   .noel-chip,
-  .noel-glass {
+  .noel-glass,
+  .noel-glass-flat {
     transition-duration: 1ms;
   }
 }
