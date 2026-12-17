@@ -11,6 +11,23 @@
 
 ---
 
+## 界面预览
+
+以下截图取自全栈版（写信 + 加密分享）的桌面浏览器界面，图片存放在 [`docs/screenshots/`](docs/screenshots)。
+
+| | |
+| :---: | :---: |
+| [![开场 · 写下名字](docs/screenshots/01-name-input.jpg)](docs/screenshots/01-name-input.jpg) | [![极光圣诞树](docs/screenshots/02-tree-home.jpg)](docs/screenshots/02-tree-home.jpg) |
+| **开场 · 写下名字**<br>星空下先问一句「我想把这份极光，送给此刻的你」：写下名字，它会和 *Merry Christmas* 一起由星尘汇聚成形；也可以「先不写，直接看」。 | **极光圣诞树**<br>极光、雪山与烟花下，星尘聚成的圣诞树挂满枝头，相册里的照片挂在树上、绕树环绕；右上角可切换分享、写信、相册、手势与音乐。 |
+| [![回忆相册](docs/screenshots/03-album.jpg)](docs/screenshots/03-album.jpg) | [![写一封信](docs/screenshots/04-write-letter.jpg)](docs/screenshots/04-write-letter.jpg) |
+| **回忆相册**<br>最多 10 张照片，单张不超过 15MB，自动压缩为长边 1400px 的 JPEG；照片只用于本页展示，并会随分享加密寄出。 | **写一封信**<br>「把这份极光，送给此刻的 TA」：写给自己、朋友、家人或爱人，各有默认文字，可逐项改称呼、正文和落款；确认后只保存在本地，分享时才加密上传。 |
+| [![分享 · 生成链接](docs/screenshots/05-share-dialog.jpg)](docs/screenshots/05-share-dialog.jpg) | [![分享管理](docs/screenshots/06-share-manager.jpg)](docs/screenshots/06-share-manager.jpg) |
+| **分享 · 生成链接**<br>「把这棵极光圣诞树，寄给朋友」：照片和信件先在浏览器里加密再上传，密钥只放在链接的 `#` 后面；可选「专属」（只给一位朋友）或「通用」分享，7 天后自动删除。 | **分享管理**<br>「专属分享」与「通用分享」分开列出，每条作品都能复制链接、查看或修改内容、撤销链接、删除作品；备注只保存在这台设备，不会上传。 |
+| [![收信 · 一封冬日来信](docs/screenshots/07-envelope.jpg)](docs/screenshots/07-envelope.jpg) | [![收信 · 展开信纸](docs/screenshots/08-letter.jpg)](docs/screenshots/08-letter.jpg) |
+| **收信 · 一封冬日来信**<br>朋友打开分享链接，先看到盖着火漆印的「一封冬日来信」信封，轻点 OPEN ME，火漆掉落、信封拆开、信纸展开。 | **收信 · 展开信纸**<br>信纸上贴着圣诞树、铃铛、姜饼人、圣诞帽、圣诞袜、小鹿和星星贴纸，读完后点「收下」，名字落进今夜的极光。 |
+
+---
+
 ## static/ 单文件网页版
 
 ### 结构
