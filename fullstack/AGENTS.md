@@ -33,18 +33,20 @@
 - **上传文件**：文件名为 18 字节随机 base64url，无扩展名，类型 `application/octet-stream`；服务端只存密文与随机路径，不存原文件名、扩展名、宽高、EXIF 或明文缩略图。
 - **密文下载**：`download_url` 是根路径 `/spark/app/<appId>/runtime/...`，不是应用基路径下的资源。前端下载必须按 `window.location.origin` 取绝对路径，并显式覆盖 `axiosForBackend` 的 `baseURL: ''`；否则会被拼成 `/app/<appId>/spark/...`，拿到应用路由响应而非密文字节，表现为接收端解密失败。
 - **照片分配**：前 6 张挂在固定树框，第 7～10 张进入环绕树体的悬浮相册环；环半径按照片宽度自动扩展，10 张时环上照片互不重叠。
-- **PostgreSQL**：`share`（分享码、editToken、过期时间、信件密文引用）与 `share_photo`（外键级联、排序、bucket/filePath、密文 URL）。每条专属作品对应一条 `share`，通用作品也对应一条；作品备注、类型与本地归属不写服务端。`width` / `height` 固定写 0，仅作为密文记录占位，不承载真实尺寸。RLS 允许匿名读写。
+- **PostgreSQL**：`share`（分享码、editToken、过期时间、信件密文引用）与 `share_photo`（外键级联、排序、bucket/filePath、密文 URL）。每条专属作品对应一条 `share`，通用作品也对应一条；作品备注、类型与本地归属不写服务端。`width` / `height` 固定写 0，仅作为密文记录占位，不承载真实尺寸。RLS 允许匿名读写。`share_orphan_file`（`object_key` 唯一、bucket/filePath/fileUrl）记录匿名请求删不掉、等待补偿清理的密文对象，匿名只能 INSERT。
 - **信件列**：`share.letter_url`、`share.letter_bucket_id`、`share.letter_file_path` 均可空；没有照片时可以只存信，没有信时可以只存照片。
 - **墓碑表**：`share_tombstone`（`code` 唯一、`state` 为 `deleted` / `expired`）记录已删除或已过期分享的链接状态，不保存照片、密钥或 editToken。新分享码生成时会跳过已有墓碑码。
 - **有效期**：创建后 7 天。读取过期分享返回 410，删除记录与文件并写入 `expired` 墓碑；创建/读取时顺带清理过期批次。`server/modules/shares/shares.automation.ts` 绑定 `daily_share_purge` 定时任务（每天 03:00 Asia/Shanghai）兜底清理，触发器已启用，发布后随线上版本执行。
-- **文件存储**：前端 `getDataloom()` + `getDefaultBucketId()` 上传密文；服务端 `FileService.remove` 清理过期或更新替换掉的文件。
+- **文件存储**：前端 `getDataloom()` + `getDefaultBucketId()` 上传密文；服务端 `FileService` 清理过期或更新替换掉的文件。
+- **密文对象删除（FileService 契约）**：必须按桶作用域调用 `fileService.from(bucketId).getFileMetadata(path)` / `.remove([path])`，`path` 用库里保存的裸对象名（如 `1884785382283272`，不要拼下载 URL 或应用基路径）；`getFileMetadata` 对不存在的对象返回 `null`（视为已删除，幂等）；`remove` 返回被删的 `attachments` 数组。**匿名身份的删除会被平台存储拒绝**（内网接口回 `Permission denied`，`remove` 抛 `HttpError`），因此：`purgeFiles` 逐文件处理，权限拒绝进 `deferred`、其它异常进 `failed`。撤销/删除分享时权限拒绝只排队（写 `share_orphan_file`）并照常写 `deleted` 墓碑、删行，保证链接立即失效；`failed` 才抛 500 且不改数据库。PUT 替换与过期清理不阻塞主流程，未删掉的对象同样入队。带用户身份的请求（create / update / delete / purge）入口先 `flushOrphanFiles()` 重试队列里的对象，删成功才删队列行。**禁止**回退成一次性把 `filePath || photoUrl` 交给无桶的 `fileService.remove`：那正是线上撤销报 500 的根因。
+- **待清理表**：匿名流程只能 INSERT、不能 SELECT，禁止用 `insert ... onConflictDoNothing`（PG 需要 SELECT 权限，会 42501）；改为逐条普通插入并忽略 23505 重复键。
 
 ## 接口（均匿名）
 
 - `POST /api/shares` 创建分享，必须带 `encryptionVersion: 1`；可带 `photos`、`letter` 或两者，但必须至少有一张照片或一封信；空内容返回 400；返回 `code`、`editToken`、`expiresAt`、`encrypted: true`、照片与信件密文引用
 - `GET /api/shares/:code` 读取分享；不存在 404，过期 410；密文分享返回 `encrypted: true`、照片密文引用和可选 `letter`，旧版明文分享返回 `encrypted: false` 且 `photos: []`
 - `PUT /api/shares/:code` 用 `editToken` 整体替换照片与信件，未带 `letter` 即移除信件；更新后必须仍至少有一张照片或一封信，空内容返回 400；同样必须带 `encryptionVersion: 1`；令牌不符 403，过期 410。先换引用再删旧密文，旧文件删除失败只记日志，不影响本次更新成功。
-- `DELETE /api/shares/:code` 删除分享；请求体 `{ editToken }`。只有持有该分享 editToken 的创建者可删，令牌不符 403。删除顺序为：严格删除全部密文文件（含信件，任一文件删除失败即中止，不改数据库），再在同一事务里写入 / 更新 `deleted` 墓碑并删除 `share`（`share_photo` 级联删除）。重复删除已删除分享、删除已过期分享均幂等返回 `{ deleted: true }`。
+- `DELETE /api/shares/:code` 删除分享；请求体 `{ editToken }`。只有持有该分享 editToken 的创建者可删，令牌不符 403。删除顺序为：逐文件删除密文（含信件），不存在视为已删，权限不足的进待清理队列，其它失败才中止且不改数据库；随后在同一事务里写入 / 更新 `deleted` 墓碑并删除 `share`（`share_photo` 级联删除）。重复删除已删除分享、删除已过期分享均幂等返回 `{ deleted: true }`。
 - `POST /api/shares/purge` 清理过期分享
 
 共享类型在 `shared/api.interface.ts`；前端请求在 `client/src/api/shares.ts`。服务端只校验密文版本标记，无法验证上传内容是否真为密文；它不持有密钥，也不能解密。
@@ -62,7 +64,7 @@
 - 分享对话框由 React 渲染，展示相册照片、7 天删除说明、模式行、分享管理入口、生成/更新链接与复制。
 - 分享管理面板为居中弹层，宽 `min(92vw, 560px)`、最高 86vh，双 tab「专属分享 · n」「通用分享 · n」。列表项显示备注、照片数、含信状态、创建时间与有效/已过期/已撤销/未发布；操作包括复制链接、查看内容、修改内容、撤销链接、删除作品。备注与查看内容只读本地，不上传、不请求解密。专属达到 12 条后禁用「新建专属」；已有通用时按钮为「切到通用作品」，切到已有那条而不新建。
 - 「撤销链接」只销毁服务端分享并保留本地作品，作品状态变「已撤销」，链接返回已删除；「删除作品」先撤销该作品链接，再删除只属于它的本地照片和信件，被其他作品共用的照片保留。两者都只影响目标作品。
-- 删除入口在分享弹窗主按钮下方右下角，次级小号文字按钮「删除分享链接」，不与主按钮同等醒目。点击后弹出二次确认，说明「链接立即失效、服务器照片和信一并删除、对方只能看到已删除、无法恢复」，提供「取消」和「确认删除」。确认后按钮显示「删除中…」并禁用；成功后弹窗切为已删除状态：链接输入框置灰不可复制，显示「分享已删除，服务器上的照片和信已清理。」，保留「重新生成分享」入口；失败显示「删除失败，请重试」，不切换为已删除。当前作品记录保留为「已撤销」，可在分享管理里重新生成。
+- 删除入口在分享弹窗主按钮下方右下角，次级小号文字按钮「删除分享链接」，不与主按钮同等醒目。点击后弹出二次确认，说明「链接立即失效、服务器照片和信一并删除、对方只能看到已删除、无法恢复」，提供「取消」和「确认删除」。确认后按钮显示「删除中…」并禁用；成功后弹窗切为已删除状态：链接输入框置灰不可复制，显示「分享已删除，服务器上的照片和信已清理。」，保留「重新生成分享」入口；失败文案必须显示在**确认弹窗内部**（`role="alert"` 的提示块），不能写进主弹窗底部 `actionMessage`——它被确认弹窗遮罩挡住，用户只会看到弹窗不关、也没有报错。`confirmRevoke` / `confirmDelete` 用 try/catch/finally 清 `busyId`，打开或关闭确认弹窗时清空对应错误。
 - 撤销或删除链接后，清空该作品的密文上传缓存；重新生成时必须重新加密上传，不能复用已删文件。
 - 无信分享模式仍保留开场写名字、语音、烟花、相框拖动旋转与查看大图；有信分享先读信，收下后再进入名字汇聚。相册只读。
 - 打开缺密钥或被截断的链接时显示「链接不完整，请向发件人重新要一份完整链接」，并提供重新粘贴完整链接的输入入口；旧版不带密钥的分享链接同样走这个提示。旧版分享即使被附上密钥，也只会显示旧版提示，不再下发明文照片。
@@ -136,5 +138,6 @@
 
 - 类型：`npm run type:check`；lint：`npm run lint`（生成文件 `server/database/schema.ts` 的 unused eslint-disable 警告为模板基线）。
 - 提交前确认 `GET /api/shares/:code`、`POST /api/shares`、`PUT /api/shares/:code`、`DELETE /api/shares/:code`、过期 410 与已删除 200 仍符合上述契约；三种组合（仅信/仅照片/信+照片）都要能创建和读取。
+- 密文清理回归：匿名创建 + 匿名 `DELETE` 返回 200 且链接返回 `deleted`，对象进 `share_orphan_file`；随后任一登录态请求（如 `POST /api/shares/purge`）要真正删掉对象并清空队列。登录态 `DELETE` 应立即删对象、不留队列行；`PUT` 换文件后旧对象删除、新对象保留。沙箱内 `lark-cli apps +file-get --path <path>` 返回 `File not found or no access` 即对象已删。
 - 多作品回归：旧 `noel-share-v1` 只迁移一次、不重复；专属更新不影响其他链接；撤销/删除一条后其他作品仍有效；通用更新复用同一 code 与密钥；12 条专属上限、10 张照片上限、空内容拦截。
 - 本地浏览器验收走 `localhost` 时不经过平台网关，`dataloom` 上传与 `/spark/...` 密文下载会 404；这不代表线上不可用。上传链路改用接口测试或发布后预览验证，浏览器验收聚焦写信、邀请、解密展示与收下衔接。

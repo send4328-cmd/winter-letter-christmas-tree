@@ -117,6 +117,27 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const shareOrphanFile = pgTable("share_orphan_file", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  objectKey: text("object_key").notNull().unique(),
+  bucketId: text("bucket_id"),
+  filePath: text("file_path"),
+  fileUrl: text("file_url"),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  uniqueIndex("ux_share_orphan_file_object_key").on(table.objectKey),
+  index("idx_share_orphan_file_created_at").on(table.createdAt),
+]);
+
 export const shareTombstone = pgTable("share_tombstone", {
   id: uuid("id").primaryKey().defaultRandom(),
   code: varchar("code", { length: 8 }).notNull().unique(),
@@ -189,5 +210,6 @@ export const share = pgTable("share", {
 
 // table aliases
 export const shareTable = share;
+export const shareOrphanFileTable = shareOrphanFile;
 export const sharePhotoTable = sharePhoto;
 export const shareTombstoneTable = shareTombstone;

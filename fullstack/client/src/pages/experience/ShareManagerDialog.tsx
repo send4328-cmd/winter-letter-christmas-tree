@@ -19,6 +19,7 @@ import {
   AlertDialogTitle,
 } from '@client/src/components/ui/alert-dialog';
 import { Button } from '@client/src/components/ui/button';
+import { getApiErrorMessage } from '@client/src/lib/api-error';
 import {
   Dialog,
   DialogContent,
@@ -270,6 +271,8 @@ const ShareManagerDialog = ({
   const [busyId, setBusyId] = useState('');
   const [revokeTarget, setRevokeTarget] = useState<Draft | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Draft | null>(null);
+  const [revokeError, setRevokeError] = useState('');
+  const [deleteError, setDeleteError] = useState('');
   const [viewingDraft, setViewingDraft] = useState<Draft | null>(null);
   const [viewPhotos, setViewPhotos] = useState<AlbumPhoto[]>([]);
   const [viewLoading, setViewLoading] = useState(false);
@@ -342,28 +345,40 @@ const ShareManagerDialog = ({
     if (!revokeTarget) return;
     const targetId = revokeTarget.id;
     setBusyId(targetId);
-    const result = await onRevoke(targetId);
-    setBusyId('');
-    if (!result.ok) {
-      setActionMessage(result.message ?? '撤销失败，请重试。');
-      return;
+    setRevokeError('');
+    try {
+      const result = await onRevoke(targetId);
+      if (!result.ok) {
+        setRevokeError(result.message ?? '撤销失败，请重试。');
+        return;
+      }
+      setRevokeTarget(null);
+      setActionMessage('链接已撤销，其他作品不受影响。');
+    } catch (error) {
+      setRevokeError(getApiErrorMessage(error, '撤销失败，请重试。'));
+    } finally {
+      setBusyId('');
     }
-    setRevokeTarget(null);
-    setActionMessage('链接已撤销，其他作品不受影响。');
   };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     const targetId = deleteTarget.id;
     setBusyId(targetId);
-    const result = await onDeleteDraft(targetId);
-    setBusyId('');
-    if (!result.ok) {
-      setActionMessage(result.message ?? '删除作品失败，请重试。');
-      return;
+    setDeleteError('');
+    try {
+      const result = await onDeleteDraft(targetId);
+      if (!result.ok) {
+        setDeleteError(result.message ?? '删除作品失败，请重试。');
+        return;
+      }
+      setDeleteTarget(null);
+      setActionMessage('作品已删除。');
+    } catch (error) {
+      setDeleteError(getApiErrorMessage(error, '删除作品失败，请重试。'));
+    } finally {
+      setBusyId('');
     }
-    setDeleteTarget(null);
-    setActionMessage('作品已删除。');
   };
 
   return (
@@ -465,10 +480,12 @@ const ShareManagerDialog = ({
                       }}
                       onRevoke={() => {
                         setActionMessage('');
+                        setRevokeError('');
                         setRevokeTarget(draft);
                       }}
                       onDelete={() => {
                         setActionMessage('');
+                        setDeleteError('');
                         setDeleteTarget(draft);
                       }}
                     />
@@ -557,7 +574,10 @@ const ShareManagerDialog = ({
       <AlertDialog
         open={Boolean(revokeTarget)}
         onOpenChange={next => {
-          if (!next) setRevokeTarget(null);
+          if (!next) {
+            setRevokeTarget(null);
+            setRevokeError('');
+          }
         }}
       >
         <AlertDialogContent className="noel-glass w-[min(90vw,420px)] max-w-[min(90vw,420px)] gap-4 rounded-2xl p-5 text-[var(--noel-ivory)]">
@@ -569,6 +589,14 @@ const ShareManagerDialog = ({
               链接会立即失效，服务器上的照片和信会一并删除。作品仍保留在本机，可以重新生成链接；其他作品不受影响。
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {revokeError ? (
+            <p
+              role="alert"
+              className="rounded-xl border border-[var(--c-224-160-138-40)] bg-[var(--c-224-160-138-14)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--noel-danger)]"
+            >
+              {revokeError}
+            </p>
+          ) : null}
           <AlertDialogFooter className="gap-2">
             <AlertDialogCancel
               disabled={Boolean(busyId)}
@@ -592,7 +620,10 @@ const ShareManagerDialog = ({
       <AlertDialog
         open={Boolean(deleteTarget)}
         onOpenChange={next => {
-          if (!next) setDeleteTarget(null);
+          if (!next) {
+            setDeleteTarget(null);
+            setDeleteError('');
+          }
         }}
       >
         <AlertDialogContent className="noel-glass w-[min(90vw,420px)] max-w-[min(90vw,420px)] gap-4 rounded-2xl p-5 text-[var(--noel-ivory)]">
@@ -604,6 +635,14 @@ const ShareManagerDialog = ({
               会先撤销它的分享链接，再删除只属于这条作品的本地照片和信件。被其他作品共用的照片会保留。删除后无法恢复。
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {deleteError ? (
+            <p
+              role="alert"
+              className="rounded-xl border border-[var(--c-224-160-138-40)] bg-[var(--c-224-160-138-14)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--noel-danger)]"
+            >
+              {deleteError}
+            </p>
+          ) : null}
           <AlertDialogFooter className="gap-2">
             <AlertDialogCancel
               disabled={Boolean(busyId)}

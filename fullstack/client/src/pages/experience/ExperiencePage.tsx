@@ -600,13 +600,23 @@ const ExperiencePage = () => {
           };
         }
       }
-      removeUploadedPhotos(target.photoIds);
-      setDraftState(prev =>
-        updateDraft(prev, draftId, draft => ({
-          ...draft,
-          status: 'revoked',
-        })),
-      );
+      try {
+        removeUploadedPhotos(target.photoIds);
+        setDraftState(prev =>
+          updateDraft(prev, draftId, draft => ({
+            ...draft,
+            status: 'revoked',
+          })),
+        );
+      } catch (error) {
+        return {
+          ok: false,
+          message: getApiErrorMessage(
+            error,
+            '链接已撤销，本地作品状态保存失败。',
+          ),
+        };
+      }
       return { ok: true };
     },
     [draftState.drafts],
@@ -769,57 +779,65 @@ const ExperiencePage = () => {
       const target = draftState.drafts.find(draft => draft.id === draftId);
       if (!target) return { ok: false, message: '作品不存在。' };
 
-      if (target.share && target.status !== 'revoked') {
-        try {
-          await deleteShare(target.share.code, {
-            editToken: target.share.editToken,
-          });
-        } catch (error) {
-          const status = errorStatus(error);
-          if (status !== 404 && status !== 410) {
-            return {
-              ok: false,
-              message: getApiErrorMessage(error, '撤销链接失败，作品未删除。'),
-            };
+      try {
+        if (target.share && target.status !== 'revoked') {
+          try {
+            await deleteShare(target.share.code, {
+              editToken: target.share.editToken,
+            });
+          } catch (error) {
+            const status = errorStatus(error);
+            if (status !== 404 && status !== 410) {
+              return {
+                ok: false,
+                message: getApiErrorMessage(
+                  error,
+                  '撤销链接失败，作品未删除。',
+                ),
+              };
+            }
           }
         }
-      }
 
-      const remaining = draftState.drafts.filter(
-        draft => draft.id !== draftId,
-      );
-      const referenced = new Set(
-        remaining.flatMap(draft => draft.photoIds),
-      );
-      const removable = target.photoIds.filter(
-        photoId => !referenced.has(photoId),
-      );
-      if (removable.length) {
-        try {
-          await deleteLocalPhotos(removable);
-        } catch {
-          return { ok: false, message: '删除本地照片失败，请稍后重试。' };
+        const remaining = draftState.drafts.filter(
+          draft => draft.id !== draftId,
+        );
+        const referenced = new Set(remaining.flatMap(draft => draft.photoIds));
+        const removable = target.photoIds.filter(
+          photoId => !referenced.has(photoId),
+        );
+        if (removable.length) {
+          try {
+            await deleteLocalPhotos(removable);
+          } catch {
+            return { ok: false, message: '删除本地照片失败，请稍后重试。' };
+          }
         }
-      }
-      removeUploadedPhotos(removable);
-      pruneUploadCache(
-        remaining.flatMap(draft => draft.photoIds),
-      );
+        removeUploadedPhotos(removable);
+        pruneUploadCache(remaining.flatMap(draft => draft.photoIds));
 
-      if (draftId === activeDraftId) setAlbumPhotos([]);
-      setDraftState(prev => {
-        const others = prev.drafts.filter(draft => draft.id !== draftId);
-        if (!others.length) {
-          const empty = createDraft({ activeId: '', drafts: [] }, 'exclusive');
-          return empty.ok === false ? prev : empty.state;
-        }
+        if (draftId === activeDraftId) setAlbumPhotos([]);
+        setDraftState(prev => {
+          const others = prev.drafts.filter(draft => draft.id !== draftId);
+          if (!others.length) {
+            const empty = createDraft(
+              { activeId: '', drafts: [] },
+              'exclusive',
+            );
+            return empty.ok === false ? prev : empty.state;
+          }
+          return {
+            activeId: prev.activeId === draftId ? others[0].id : prev.activeId,
+            drafts: others,
+          };
+        });
+        return { ok: true };
+      } catch (error) {
         return {
-          activeId:
-            prev.activeId === draftId ? others[0].id : prev.activeId,
-          drafts: others,
+          ok: false,
+          message: getApiErrorMessage(error, '删除作品失败，请重试。'),
         };
-      });
-      return { ok: true };
+      }
     },
     [activeDraftId, draftState.drafts],
   );
